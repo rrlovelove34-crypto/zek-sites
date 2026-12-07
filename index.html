@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zek Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f5f8; --linha:#e6e8ee; --txt:#0f172a; --sub:#64748b;
+    --pri:#4f46e5; --pri-escuro:#4338ca; --pri-suave:#eef2ff; --perigo:#dc2626;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none !important}
+  html,body{height:100%}
+  body{font-family:'Inter',system-ui,sans-serif;font-size:14px;color:var(--txt);background:var(--bg);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+  svg.i{width:16px;height:16px;flex-shrink:0}
+
+  /* ---------- Topo ---------- */
+  .topo{height:58px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 16px;background:#fff;border-bottom:1px solid var(--linha);flex-shrink:0}
+  .marca{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.3px;font-size:15px}
+  .marca .logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#6366f1,#a855f7);display:grid;place-items:center;color:#fff}
+  .seg{display:inline-flex;background:#f1f2f6;border-radius:10px;padding:3px;gap:2px}
+  .seg button{height:30px;padding:0 10px;border-radius:8px;color:var(--sub);display:inline-flex;align-items:center;gap:6px;font-weight:500}
+  .seg button.on{background:#fff;color:var(--txt);box-shadow:0 1px 3px rgba(15,23,42,.12)}
+  .acoes{display:flex;align-items:center;gap:6px}
+  .sep{width:1px;height:24px;background:var(--linha);margin:0 4px}
+  .icone{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--sub)}
+  .icone:hover{background:#f1f2f6;color:var(--txt)}
+  .icone:disabled{opacity:.35;cursor:default;background:none}
+  .pri,.sec{height:36px;padding:0 14px;border-radius:9px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+  .pri{background:var(--pri);color:#fff}
+  .pri:hover{background:var(--pri-escuro)}
+  .sec{background:#fff;border:1px solid var(--linha)}
+  .sec:hover{background:#f8f9fb}
+  .pri:disabled,.sec:disabled{opacity:.45;cursor:default}
+  .largo{width:100%}
+
+  /* ---------- Layout ---------- */
+  .layout{flex:1;display:grid;grid-template-columns:330px 1fr;min-height:0}
+  .layout.com-inspetor{grid-template-columns:330px 1fr 300px}
+
+  /* ---------- Lateral ---------- */
+  .lateral{background:#fff;border-right:1px solid var(--linha);display:flex;flex-direction:column;min-height:0}
+  .abas{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;border-bottom:1px solid var(--linha);padding:6px}
+  .aba{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;border-radius:8px;color:var(--sub);font-size:11px;font-weight:500;position:relative}
+  .aba:hover{background:#f6f7fa}
+  .aba.on{color:var(--pri);background:var(--pri-suave)}
+  .aba .n{position:absolute;top:3px;right:4px;font-size:9px;font-weight:600;background:var(--pri);color:#fff;border-radius:99px;padding:0 5px;line-height:15px}
+  .aba .n:empty{display:none}
+  .painel{flex:1;overflow:auto;padding:14px}
+  h4{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--sub);margin:4px 0 10px;font-weight:600}
+  h4:not(:first-child){margin-top:22px}
+  .nada{color:var(--sub);font-size:13px;padding:10px 0}
+  .dica-p{color:var(--sub);font-size:12px;line-height:1.5;margin:8px 0}
+
+  input[type=text],input:not([type]),textarea{width:100%;border:1px solid var(--linha);border-radius:8px;padding:8px 10px;background:#fff;outline:none;transition:border-color .15s,box-shadow .15s}
+  textarea{resize:vertical;line-height:1.45}
+  input:focus,textarea:focus{border-color:var(--pri-2,#6366f1);box-shadow:0 0 0 3px rgba(99,102,241,.15)}
+
+  .busca{position:sticky;top:-14px;background:#fff;padding:0 0 10px;margin-top:-2px;z-index:1}
+  .campo{margin-bottom:12px}
+  .campo-topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+  .campo-topo span{font-size:12px;font-weight:600;color:var(--sub)}
+  .ir{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--sub)}
+  .ir:hover{background:var(--pri-suave);color:var(--pri)}
+  .misto{width:100%;text-align:left;border:1px dashed var(--linha);border-radius:8px;padding:8px 10px;color:var(--txt);line-height:1.45}
+  .misto em{display:block;font-style:normal;color:var(--pri);font-size:12px;font-weight:600;margin-top:4px}
+  .misto:hover{border-color:var(--pri)}
+
+  .grade{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .foto-card{border:1px solid var(--linha);border-radius:10px;overflow:hidden;background:#fff}
+  .foto-card .thumb{display:block;width:100%;aspect-ratio:4/3;background:#f1f2f6}
+  .foto-card .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .foto-info{display:flex;align-items:center;justify-content:space-between;padding:6px 8px;font-size:12px;color:var(--sub)}
+  .mini{font-size:12px;font-weight:600;color:var(--pri);padding:3px 8px;border-radius:6px}
+  .mini:hover{background:var(--pri-suave)}
+
+  .imp{border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px}
+  .imp-topo{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .imp-topo b{font-size:13px;flex:1}
+  .imp-topo small{color:var(--sub);font-size:11px}
+  .imp-ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:700;flex-shrink:0}
+  .faltando{font-size:12px;color:var(--sub);background:#f8f9fb;border-radius:8px;padding:8px 10px;line-height:1.5}
+
+  .arq{display:flex;align-items:center;gap:10px;border:1px solid var(--linha);border-radius:10px;padding:10px;margin-bottom:8px}
+  .arq-ic{width:32px;height:32px;border-radius:8px;background:var(--pri-suave);color:var(--pri);display:grid;place-items:center;flex-shrink:0}
+  .arq-nome{flex:1;min-width:0}
+  .arq-nome b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .arq-nome small{color:var(--sub);font-size:11px}
+
+  .cores{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .cor{display:flex;align-items:center;gap:8px;border:1px solid var(--linha);border-radius:10px;padding:6px 8px;cursor:pointer}
+  .cor input{width:28px;height:28px;border:0;padding:0;border-radius:7px;background:none;cursor:pointer}
+  .cor input::-webkit-color-swatch-wrapper{padding:0}
+  .cor input::-webkit-color-swatch{border:1px solid rgba(0,0,0,.1);border-radius:7px}
+  .cor-hex{font-size:12px;font-family:ui-monospace,monospace;flex:1}
+  .cor small{color:var(--sub);font-size:11px}
+
+  /* ---------- Palco ---------- */
+  .palco{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--bg) radial-gradient(#d6d9e1 1px,transparent 1px) 0 0/18px 18px}
+  .moldura{width:100%;height:100%;background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(15,23,42,.12),0 0 0 1px rgba(15,23,42,.06);overflow:hidden;transition:width .35s ease,border-radius .35s}
+  .moldura.celular{border-radius:30px;max-height:844px;border:8px solid #0f172a}
+  .moldura iframe{width:100%;height:100%;border:0;display:block;background:#fff}
+  .vazio{max-width:440px;text-align:center;background:#fff;border-radius:16px;padding:36px 32px;box-shadow:0 12px 40px rgba(15,23,42,.08),0 0 0 1px rgba(15,23,42,.05)}
+  .vazio-ic{width:52px;height:52px;border-radius:14px;margin:0 auto 16px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#6366f1,#a855f7)}
+  .vazio-ic svg{width:24px;height:24px}
+  .vazio h2{font-size:20px;letter-spacing:-.4px;margin-bottom:8px}
+  .vazio p{color:var(--sub);line-height:1.55;margin-bottom:22px}
+  .vazio-botoes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+  /* ---------- Inspetor ---------- */
+  .inspetor{background:#fff;border-left:1px solid var(--linha);overflow:auto;min-height:0}
+  .insp-topo{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 12px;border-bottom:1px solid var(--linha);position:sticky;top:0;background:#fff;z-index:1}
+  .insp-topo b{font-size:15px;display:block}
+  .insp-topo small{color:var(--sub);font-family:ui-monospace,monospace;font-size:11px}
+  .insp-corpo{padding:14px}
+  .grupo{margin-bottom:18px}
+  .grupo > label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px}
+  .grupo > * + *{margin-top:8px}
+  .sub{display:block;font-size:12px;color:var(--sub);margin-top:10px}
+  .prev{width:100%;max-height:160px;object-fit:cover;border-radius:10px;background:#f1f2f6;display:block}
+  .check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--txt);cursor:pointer}
+  .linha{display:flex;align-items:center;gap:10px}
+  .linha .sub{margin:0;width:60px}
+  .linha input[type=range]{flex:1;accent-color:var(--pri)}
+  .linha input[type=color]{width:36px;height:30px;border:1px solid var(--linha);border-radius:8px;padding:2px;background:#fff;cursor:pointer}
+  .val{font-size:12px;color:var(--sub);width:40px;text-align:right}
+  .seg.pequeno{display:flex}
+  .seg.pequeno button{flex:1;justify-content:center;font-size:12px;height:28px}
+  .insp-acoes{border-top:1px solid var(--linha);padding-top:14px}
+  .btn-pai{width:100%;height:34px;border-radius:9px;border:1px dashed var(--linha);color:var(--sub);font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:8px}
+  .btn-pai:hover{border-color:var(--pri);color:var(--pri)}
+  .acoes-grade{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .acoes-grade button{height:34px;border-radius:9px;background:#f6f7fa;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:500;font-size:13px}
+  .acoes-grade button:hover{background:#eceef3}
+  .acoes-grade .perigo{color:var(--perigo)}
+  .acoes-grade .perigo:hover{background:#fef2f2}
+
+  /* ---------- Modais ---------- */
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:50;padding:20px}
+  .caixa{width:min(680px,100%);max-height:90vh;display:flex;flex-direction:column;background:#fff;border-radius:16px;box-shadow:0 30px 80px rgba(15,23,42,.3);overflow:hidden}
+  .caixa.grande{width:min(1100px,100%);height:90vh}
+  .caixa-topo{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--linha)}
+  .caixa-topo h3{font-size:16px;letter-spacing:-.2px}
+  .caixa-corpo{padding:16px 18px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}
+  .caixa-rodape{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--linha);background:#fafbfc}
+  .codigo{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;line-height:1.55;white-space:pre;tab-size:2}
+  #txtImportar{height:260px}
+  #txtCodigo{flex:1;min-height:300px;resize:none}
+  .linha-imp{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .link-btn{color:var(--pri);font-weight:600;font-size:13px}
+  .link-btn:hover{text-decoration:underline}
+  label.sec{cursor:pointer}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:60;max-width:90vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (max-width:1100px){
+    .layout,.layout.com-inspetor{grid-template-columns:290px 1fr}
+    .inspetor{position:fixed;right:12px;top:70px;bottom:12px;width:300px;border:1px solid var(--linha);border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,.2);z-index:20}
+    .seg .txt{display:none}
+  }
+  @media (max-width:760px){
+    .topo{height:52px;padding:0 10px;gap:6px}
+    .marca .nome,#dispositivos,.rot,.sep{display:none}
+    .pri,.sec{padding:0 11px}
+    .layout,.layout.com-inspetor{grid-template-columns:1fr;grid-template-rows:1fr 42vh}
+    .palco{order:1;padding:8px}
+    .lateral{order:2;border-right:0;border-top:1px solid var(--linha)}
+    .moldura{border-radius:10px}
+    .inspetor{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:78vh;border:0;border-radius:18px 18px 0 0;box-shadow:0 -12px 40px rgba(15,23,42,.25);z-index:30}
+    .aba{font-size:10px}
+    .vazio{padding:26px 18px}
+    .caixa.grande{height:95vh}
+  }
+  .seg.pequeno.tres button{font-size:11px;padding:0 4px}
+
+  /* ===== Tema Zek: preto, branco e laranja ===== */
+  :root{--pri:#f97316;--pri-escuro:#ea580c;--pri-suave:#fff7ed;--txt:#0a0a0a;--sub:#6b6b6b;--linha:#e7e5e4;--bg:#f5f5f4}
+  .pri{color:#0a0a0a}
+  .pri:hover{background:#fb923c}
+  input:focus,textarea:focus{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.18)}
+  .topo{background:#0a0a0a;border-bottom:1px solid #1f1f1f;color:#fff}
+  .marca{color:#fff;font-size:16px}
+  .marca b{color:#f97316;font-weight:700}
+  .marca .logo{background:#f97316;color:#0a0a0a}
+  .topo .seg{background:#171717}
+  .topo .seg button{color:#a3a3a3}
+  .topo .seg button.on{background:#f97316;color:#0a0a0a;box-shadow:none}
+  .topo .icone{color:#a3a3a3}
+  .topo .icone:hover{background:#1f1f1f;color:#fff}
+  .topo .icone:disabled{background:none}
+  .topo .sec{background:#141414;border-color:#2a2a2a;color:#fff}
+  .topo .sec:hover{background:#1f1f1f}
+  .topo .sep{background:#2a2a2a}
+  #btnRecomecar:hover{border-color:#f97316;color:#f97316}
+  .aba.on{color:#c2410c;background:#fff7ed;box-shadow:inset 0 -2px 0 #f97316}
+  .aba .n{background:#0a0a0a;color:#fff}
+  .aba.on .n{background:#f97316;color:#0a0a0a}
+  .palco{background:#f5f5f4 radial-gradient(#d6d3d1 1px,transparent 1px) 0 0/18px 18px}
+  .vazio-ic{background:#0a0a0a;color:#f97316}
+  .vazio h2{color:#0a0a0a}
+  .moldura.celular{border-color:#0a0a0a}
+  .toast{background:#0a0a0a;border-left:4px solid #f97316}
+  .seg.pequeno button.on{color:#c2410c;box-shadow:0 0 0 1px #fdba74}
+  .endereco{display:flex;align-items:stretch;border:1px solid var(--linha);border-radius:8px;overflow:hidden;background:#fff}
+  .endereco span{display:flex;align-items:center;padding:0 10px;background:#f5f5f4;color:var(--sub);font-size:13px;white-space:nowrap;border-right:1px solid var(--linha)}
+  .endereco input{border:0 !important;border-radius:0;box-shadow:none !important;min-width:0}
+  .endereco:focus-within{border-color:#f97316;box-shadow:0 0 0 3px rgba(249,115,22,.18)}
+  .pub-ok{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:10px 0}
+  .pub-ok-ic{width:48px;height:48px;border-radius:50%;background:#0a0a0a;color:#f97316;display:grid;place-items:center}
+  .pub-ok b{font-size:18px}
+  .pub-ok a#pubLink{color:#c2410c;font-weight:600;word-break:break-all}
+  .pub-ok-botoes{display:flex;gap:8px;margin-top:6px}
+  a.pri{text-decoration:none}
+  a.sec{text-decoration:none;color:var(--txt)}
+  #btnMeusSites:hover{border-color:#f97316;color:#f97316}
+  .site-item{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid var(--linha);border-radius:12px}
+  .site-item + .site-item{margin-top:8px}
+  .site-item:hover{border-color:#fdba74;background:#fffbf7}
+  .site-ic{width:40px;height:40px;border-radius:10px;background:#0a0a0a;color:#f97316;display:grid;place-items:center;font-weight:700;flex-shrink:0;text-transform:uppercase}
+  .site-info{flex:1;min-width:0}
+  .site-info b{display:block;font-size:14px}
+  .site-info a{display:block;color:#c2410c;font-size:12px;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .site-info a:hover{text-decoration:underline}
+  .site-info small{color:var(--sub);font-size:11px}
+  .site-acoes{display:flex;gap:6px;align-items:center}
+  .site-acoes .sec,.site-acoes .pri{height:32px;padding:0 12px;font-size:13px}
+  .icone.perigo{color:var(--perigo)}
+  .icone.perigo:hover{background:#fef2f2;color:var(--perigo)}
+  .sites-vazio{text-align:center;color:var(--sub);padding:28px 10px;line-height:1.6}
+  @media (max-width:760px){.site-item{flex-wrap:wrap}.site-acoes{width:100%}.site-acoes .sec,.site-acoes .pri{flex:1}}
+
+</style>
+</head>
+<body>
+
+<header class="topo">
+  <div class="marca"><span class="logo"><i data-ic="varinha"></i></span><span class="nome">Zek <b>Editor</b></span></div>
+
+  <div class="seg" id="dispositivos">
+    <button class="on" data-largura="100%"><i data-ic="monitor"></i><span class="txt">Computador</span></button>
+    <button data-largura="820px"><i data-ic="tablet"></i><span class="txt">Tablet</span></button>
+    <button data-largura="390px"><i data-ic="celular"></i><span class="txt">Celular</span></button>
+  </div>
+
+  <div class="acoes">
+    <button class="icone" id="btnDesfazer" data-acao="desfazer" title="Desfazer (Ctrl+Z)" disabled><i data-ic="desfazer"></i></button>
+    <button class="icone" id="btnRefazer" data-acao="refazer" title="Refazer (Ctrl+Shift+Z)" disabled><i data-ic="refazer"></i></button>
+    <span class="sep"></span>
+    <button class="sec" id="btnRecomecar" title="Apagar tudo e começar do zero"><i class="ic-recomecar"></i><span class="rot">Recomeçar</span></button>
+    <button class="sec" id="btnMeusSites" title="Ver, editar e excluir os sites publicados"><i data-ic="bloco"></i><span class="rot">Meus sites</span></button>
+    <button class="sec" data-acao="importar"><i data-ic="upload"></i><span class="rot">Importar HTML</span></button>
+    <button class="sec" id="btnVer" data-acao="ver" disabled><i data-ic="olho"></i><span class="rot">Ver site</span></button>
+    <button class="pri" id="btnBaixar" disabled><i data-ic="upload"></i><span class="rot">Publicar site</span></button>
+  </div>
+</header>
+
+<div class="layout" id="layout">
+  <aside class="lateral">
+    <nav class="abas">
+      <button class="aba on" data-aba="textos"><i data-ic="texto"></i>Textos<span class="n"></span></button>
+      <button class="aba" data-aba="fotos"><i data-ic="foto"></i>Fotos<span class="n"></span></button>
+      <button class="aba" data-aba="links"><i data-ic="link"></i>Links<span class="n"></span></button>
+      <button class="aba" data-aba="arquivos"><i data-ic="arquivo"></i>Arquivos<span class="n"></span></button>
+      <button class="aba" data-aba="cores"><i data-ic="cores"></i>Cores<span class="n"></span></button>
+      <button class="aba" data-aba="codigo"><i data-ic="codigo"></i>Código</button>
+    </nav>
+    <div class="painel" id="painel"></div>
+  </aside>
+
+  <main class="palco">
+    <div class="vazio" id="vazio">
+      <div class="vazio-ic"><i data-ic="codigo"></i></div>
+      <h2>Bem-vindo ao Zek Editor</h2>
+      <p>Cole ou envie o HTML do seu site. O editor lê todas as linhas, reconhece cada texto, foto, link e arquivo, e deixa tudo pronto para editar passando o mouse.</p>
+      <div class="vazio-botoes">
+        <button class="pri" data-acao="importar"><i data-ic="upload"></i>Importar HTML</button>
+        <button class="sec" data-acao="exemplo">Ver com um exemplo</button>
+      </div>
+    </div>
+    <div class="moldura" id="moldura" hidden><iframe id="frame" title="Prévia do site"></iframe></div>
+  </main>
+
+  <aside class="inspetor" id="inspetor" hidden></aside>
+</div>
+
+<!-- Importar -->
+<div class="modal" id="modalImportar" hidden>
+  <div class="caixa">
+    <div class="caixa-topo"><h3>Importar modelo HTML</h3><button class="icone" data-fechar><i data-ic="x"></i></button></div>
+    <div class="caixa-corpo">
+      <p class="dica-p" style="margin:0">Cole o código do modelo. O editor lê todas as linhas e separa o que pode ser editado: textos, fotos, links, arquivos e cores.</p>
+      <textarea id="txtImportar" class="codigo" spellcheck="false" placeholder="<!DOCTYPE html>&#10;<html>&#10;  ..."></textarea>
+      <div class="linha-imp">
+        <label class="sec"><i data-ic="upload"></i>Enviar arquivo .html<input type="file" id="arqImportar" accept=".html,.htm,text/html" hidden></label>
+        <button class="link-btn" id="btnExemplo">Usar modelo de exemplo</button>
+      </div>
+      <div>
+        <label class="sub" style="margin:4px 0 6px">Endereço do site original (opcional)</label>
+        <input id="baseImportar" placeholder="https://meusite.com.br/ — para carregar fotos e estilos com caminho relativo">
+      </div>
+    </div>
+    <div class="caixa-rodape">
+      <button class="sec" data-fechar>Cancelar</button>
+      <button class="pri" id="btnCarregar">Ler e editar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Código -->
+<div class="modal" id="modalCodigo" hidden>
+  <div class="caixa grande">
+    <div class="caixa-topo"><h3>Código HTML completo</h3><button class="icone" data-fechar><i data-ic="x"></i></button></div>
+    <div class="caixa-corpo">
+      <textarea id="txtCodigo" class="codigo" spellcheck="false"></textarea>
+    </div>
+    <div class="caixa-rodape">
+      <button class="sec" data-fechar>Cancelar</button>
+      <button class="pri" id="btnAplicarCodigo">Aplicar alterações</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalPublicar" hidden>
+  <div class="caixa">
+    <div class="caixa-topo"><h3>Publicar site</h3><button class="icone" data-fechar><i data-ic="x"></i></button></div>
+    <div class="caixa-corpo">
+      <div id="pubForm">
+        <label class="sub" style="margin:0 0 6px">Nome do site (vai no endereço)</label>
+        <div class="endereco"><span id="pubHost">editor-de-sites-xi.vercel.app/s/</span><input id="pubNome" placeholder="minha-academia" autocomplete="off" spellcheck="false"></div>
+        <p class="dica-p">Use letras minúsculas, números e hífen. Se o nome já foi publicado antes, o site é atualizado.</p>
+        <label class="sub" style="margin:14px 0 6px">Chave de publicação</label>
+        <input id="pubChave" type="password" placeholder="Digite a chave de publicação" autocomplete="off">
+        <p class="dica-p">A chave fica lembrada neste navegador.</p>
+      </div>
+      <div id="pubOk" class="pub-ok" hidden>
+        <div class="pub-ok-ic"><i data-ic="olho"></i></div>
+        <b>Site publicado!</b>
+        <a id="pubLink" target="_blank" rel="noopener"></a>
+        <div class="pub-ok-botoes"><button class="sec" id="pubCopiar">Copiar link</button><a class="pri" id="pubAbrir" target="_blank" rel="noopener">Abrir site</a></div>
+      </div>
+    </div>
+    <div class="caixa-rodape">
+      <button class="link-btn" id="pubBaixar" style="margin-right:auto">Baixar arquivo HTML</button>
+      <button class="sec" data-fechar>Fechar</button>
+      <button class="pri" id="pubEnviar">Publicar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modalSites" hidden>
+  <div class="caixa">
+    <div class="caixa-topo"><h3>Meus sites publicados</h3><button class="icone" data-fechar><i data-ic="x"></i></button></div>
+    <div class="caixa-corpo">
+      <div id="sitesChaveBox" hidden>
+        <label class="sub" style="margin:0 0 6px">Chave de publicação</label>
+        <div class="linha"><input id="sitesChave" type="password" placeholder="Digite a chave para ver os sites" autocomplete="off"><button class="pri" id="sitesEntrar">Ver sites</button></div>
+      </div>
+      <div id="sitesLista"></div>
+    </div>
+    <div class="caixa-rodape">
+      <button class="link-btn" id="sitesTrocarChave" style="margin-right:auto">Trocar chave</button>
+      <button class="sec" data-fechar>Fechar</button>
+      <button class="pri" id="sitesNovo"><i data-ic="upload"></i>Novo site</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="inputFoto" accept="image/*" hidden>
+<input type="file" id="inputArquivo" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+const ICONES = {
+  desfazer:'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  refazer:'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  upload:'M12 15V3M7 8l5-5 5 5M5 21h14',
+  download:'M12 3v12M7 10l5 5 5-5M5 21h14',
+  olho:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  monitor:'M3 4h18v12H3zM8 20h8M12 16v4',
+  tablet:'M6 2h12v20H6zM11 18h2',
+  celular:'M8 2h8v20H8zM11 18h2',
+  x:'M6 6l12 12M18 6L6 18',
+  texto:'M4 7V4h16v3M12 4v16M9 20h6',
+  foto:'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M15 9.5h.01',
+  link:'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
+  arquivo:'M14 3H6v18h12V7zM14 3v4h4',
+  cores:'M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-2 2-2H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8zM7.5 11.5h.01M10 7.5h.01M15 7.5h.01',
+  codigo:'M8 6l-6 6 6 6M16 6l6 6-6 6',
+  copiar:'M9 9h11v11H9zM5 15H4V4h11v1',
+  cima:'M12 19V5M5 12l7-7 7 7',
+  baixo:'M12 5v14M5 12l7 7 7-7',
+  lixo:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  clipe:'M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7',
+  bloco:'M4 4h16v16H4zM4 9h16',
+  varinha:'M15 4V2M15 10V8M11 6h2M17 6h2M3 21l12-12M18 13l1 1M13 18l1 1'
+};
+const ic = n => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONES[n]}"/></svg>`;
+document.querySelectorAll('i[data-ic]').forEach(i => i.outerHTML = ic(i.dataset.ic));
+
+const EXEMPLO = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Academia Força Total</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; color: #1f2937; background: #ffffff; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 18px 6vw; background: #111827; color: #ffffff; }
+  header img { height: 42px; width: 42px; border-radius: 10px; object-fit: cover; }
+  nav a { color: #ffffff; margin-left: 22px; text-decoration: none; font-weight: 500; }
+  .hero { min-height: 70vh; display: flex; flex-direction: column; justify-content: center; padding: 0 6vw; color: #ffffff; background-size: cover; background-position: center; }
+  .hero h1 { font-size: clamp(34px, 6vw, 62px); max-width: 720px; line-height: 1.05; }
+  .hero p { margin: 16px 0 28px; max-width: 520px; font-size: 18px; opacity: .9; }
+  .acoes-hero { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn-claro { background: #ffffff; color: #111827; border: 0; padding: 14px 26px; border-radius: 999px; font: inherit; font-weight: 600; }
+  .btn { display: inline-block; background: #e11d48; color: #ffffff; padding: 14px 26px; border-radius: 999px; text-decoration: none; font-weight: 600; width: fit-content; }
+  section { padding: 72px 6vw; }
+  h2 { font-size: 32px; margin-bottom: 28px; color: #111827; }
+  .planos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px; }
+  .plano { border: 1px solid #e5e7eb; border-radius: 16px; padding: 28px; }
+  .plano h3 { font-size: 20px; }
+  .preco { font-size: 34px; font-weight: 800; color: #e11d48; margin: 10px 0; }
+  .galeria { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .galeria img { width: 100%; height: 220px; object-fit: cover; border-radius: 12px; }
+  .contato { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; background: #f9fafb; }
+  .contato iframe { width: 100%; height: 260px; border: 0; border-radius: 12px; }
+  .contato p { margin-bottom: 10px; }
+  .contato a { color: #e11d48; }
+  footer { background: #111827; color: #d1d5db; padding: 28px 6vw; display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; }
+  footer a { color: #ffffff; margin-right: 16px; }
+</style>
+</head>
+<body>
+  <header>
+    <img src="https://picsum.photos/seed/logoacademia/120/120" alt="Logo">
+    <nav><a href="#planos">Planos</a><a href="#estrutura">Estrutura</a><a href="#contato">Contato</a></nav>
+  </header>
+
+  <div class="hero" style="background-image: linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.55)), url('https://picsum.photos/seed/academiahero/1600/900');">
+    <h1>Treine forte. Viva melhor.</h1>
+    <p>Musculação, funcional e aulas coletivas com acompanhamento de professores.</p>
+    <div class="acoes-hero">
+      <a class="btn" href="https://wa.me/5511999999999">Agendar aula grátis</a>
+      <button class="btn-claro" type="button">Conheça o site</button>
+    </div>
+  </div>
+
+  <section id="planos">
+    <h2>Planos</h2>
+    <div class="planos">
+      <div class="plano"><h3>Mensal</h3><div class="preco">R$ 119</div><p>Acesso livre à musculação.</p></div>
+      <div class="plano"><h3>Trimestral</h3><div class="preco">R$ 99</div><p>Musculação e aulas coletivas.</p></div>
+      <div class="plano"><h3>Anual</h3><div class="preco">R$ 79</div><p>Tudo incluso e avaliação física.</p></div>
+    </div>
+  </section>
+
+  <section id="estrutura">
+    <h2>Nossa estrutura</h2>
+    <div class="galeria">
+      <img src="https://picsum.photos/seed/academia1/800/600" alt="Sala de musculação">
+      <img src="https://picsum.photos/seed/academia2/800/600" alt="Aulas coletivas">
+      <img src="https://picsum.photos/seed/academia3/800/600" alt="Área de funcional">
+    </div>
+  </section>
+
+  <section class="contato" id="contato">
+    <div>
+      <h2>Contato</h2>
+      <p>Av. Paulista, 1000 — São Paulo, SP</p>
+      <p>Telefone: <a href="tel:+5511999999999">(11) 99999-9999</a></p>
+      <p>E-mail: <a href="mailto:contato@forcatotal.com.br">contato@forcatotal.com.br</a></p>
+      <p><a href="tabela-de-precos.pdf" download>Baixar tabela de preços (PDF)</a></p>
+    </div>
+    <iframe src="https://www.google.com/maps?q=Avenida+Paulista+1000+Sao+Paulo&output=embed"></iframe>
+  </section>
+
+  <footer>
+    <span>© 2026 Academia Força Total</span>
+    <div><a href="https://instagram.com/forcatotal">Instagram</a><a href="https://facebook.com/forcatotal">Facebook</a><a href="https://maps.google.com/?q=Avenida+Paulista+1000">Como chegar</a></div>
+  </footer>
+</body>
+</html>`;
+
+const $ = s => document.querySelector(s);
+const frame = $('#frame'), painel = $('#painel'), insp = $('#inspetor');
+const CHAVE = 'editor-de-sites-v1';
+const S = { doc:null, itens:[], sel:null, hover:null, editando:null, antes:'', hist:[], futuro:[], aba:'textos', base:'', alvo:null, etq:null };
+
+const EDITOR_CSS = `
+[data-ed-id]{cursor:pointer}
+[data-ed-hover]{outline:2px dashed #6366f1 !important;outline-offset:3px !important}
+[data-ed-sel]{outline:2px solid #4f46e5 !important;outline-offset:3px !important}
+[data-ed-ce]{cursor:text !important;outline:2px solid #4f46e5 !important;outline-offset:3px !important;background-color:rgba(99,102,241,.07) !important;-webkit-user-select:text !important;user-select:text !important}
+iframe[data-ed-id]{pointer-events:none}
+@media (max-width:768px){[data-esconder="celular"]{opacity:.35 !important;outline:2px dotted #f59e0b !important}}
+@media (min-width:769px){[data-esconder="computador"]{opacity:.35 !important;outline:2px dotted #f59e0b !important}}
+[data-ed-etiqueta]{position:fixed;z-index:2147483647;display:none;pointer-events:none;background:#4f46e5;color:#fff;font:600 11px/1 system-ui,sans-serif;padding:5px 8px;border-radius:6px;white-space:nowrap;box-shadow:0 4px 12px rgba(79,70,229,.35);letter-spacing:.2px}
+`;
+
+const LIB_CSS = `
+img[data-zoom="hover"]{transition:transform .35s ease,box-shadow .35s ease}
+img[data-zoom="hover"]:hover{transform:scale(1.06);position:relative;z-index:2;box-shadow:0 14px 34px rgba(0,0,0,.28)}
+img[data-zoom="clique"]{cursor:zoom-in}
+[data-link]{cursor:pointer}
+.ez-lb{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.88);cursor:zoom-out;animation:ez-entra .2s ease}
+.ez-lb img{max-width:92vw;max-height:92vh;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+@keyframes ez-entra{from{opacity:0}to{opacity:1}}
+@media (max-width:768px){html:not([data-ed-modo]) [data-esconder="celular"]{display:none !important}}
+@media (min-width:769px){html:not([data-ed-modo]) [data-esconder="computador"]{display:none !important}}
+`;
+const LIB_JS = `(function(){
+  function fechar(){ var o = document.querySelector('.ez-lb'); if (o) o.remove(); }
+  document.addEventListener('click', function(e){
+    var i = e.target.closest && e.target.closest('img[data-zoom="clique"]');
+    if (!i || i.closest('a')) return;
+    e.preventDefault();
+    var o = document.createElement('div'); o.className = 'ez-lb';
+    var g = document.createElement('img'); g.src = i.currentSrc || i.src; g.alt = i.alt || '';
+    o.appendChild(g); o.addEventListener('click', fechar); document.body.appendChild(o);
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') fechar(); });
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-link]');
+    if (!b || b.tagName === 'A') return;
+    var h = b.getAttribute('data-link'); if (!h) return;
+    e.preventDefault();
+    var a = document.createElement('a'); a.href = h;
+    if (b.hasAttribute('data-baixar')) a.download = b.getAttribute('data-baixar') || '';
+    if (b.getAttribute('data-nova-aba') === '1') { a.target = '_blank'; a.rel = 'noopener'; }
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+})();`;
+
+function garantirRecursos(){
+  const d = S.doc;
+  if (!d.getElementById('ez-recursos')) {
+    const st = d.createElement('style'); st.id = 'ez-recursos'; st.textContent = LIB_CSS; d.head.prepend(st);
+  }
+  if (!d.getElementById('ez-recursos-js')) {
+    const sc = d.createElement('script'); sc.id = 'ez-recursos-js';
+    sc.setAttribute('data-ed-type', '__nenhum__'); sc.setAttribute('type', 'text/x-desligado');
+    sc.textContent = LIB_JS; d.body.appendChild(sc);
+  }
+}
+
+const NOMES_TAG = {H1:'Título principal',H2:'Título',H3:'Subtítulo',H4:'Subtítulo',H5:'Subtítulo',H6:'Subtítulo',P:'Parágrafo',A:'Link',BUTTON:'Botão',LI:'Item de lista',LABEL:'Rótulo',TD:'Célula',TH:'Cabeçalho da tabela',SPAN:'Texto',STRONG:'Destaque',B:'Destaque',EM:'Ênfase',SMALL:'Texto pequeno',BLOCKQUOTE:'Citação',FIGCAPTION:'Legenda'};
+const RE_BOTAO = /(^|[\s_-])(btn|button|botao|cta)([\s_-]|$)/i;
+const ehBotao = el => el.tagName === 'BUTTON' || (el.tagName !== 'A' && RE_BOTAO.test(el.getAttribute('class') || ''));
+const IGNORAR_TEXTO = new Set(['SCRIPT','STYLE','NOSCRIPT','TEMPLATE','TEXTAREA','OPTION','TITLE']);
+
+const CATEGORIAS = [
+  {nome:'WhatsApp',  sigla:'WA', cor:'#25D366', re:/wa\.me|whatsapp\.com/i,  ex:'https://wa.me/5511999999999'},
+  {nome:'Instagram', sigla:'IG', cor:'#E1306C', re:/instagram\.com/i,        ex:'https://instagram.com/seuperfil'},
+  {nome:'Facebook',  sigla:'FB', cor:'#1877F2', re:/facebook\.com|fb\.com/i, ex:'https://facebook.com/suapagina'},
+  {nome:'TikTok',    sigla:'TT', cor:'#111111', re:/tiktok\.com/i,           ex:'https://tiktok.com/@seuperfil'},
+  {nome:'YouTube',   sigla:'YT', cor:'#FF0000', re:/youtube\.com|youtu\.be/i,ex:'https://youtube.com/@seucanal'},
+  {nome:'LinkedIn',  sigla:'in', cor:'#0A66C2', re:/linkedin\.com/i,         ex:'https://linkedin.com/in/seuperfil'},
+  {nome:'Google Maps',sigla:'MAP',cor:'#EA4335',re:/maps\.google|google\.[a-z.]+\/maps|goo\.gl\/maps|maps\.app\.goo\.gl/i, ex:'https://maps.google.com/?q=Seu+endereço'},
+  {nome:'Telefone',  sigla:'TEL',cor:'#6366f1', re:/^tel:/i,                 ex:'tel:+5511999999999'},
+  {nome:'E-mail',    sigla:'@',  cor:'#f59e0b', re:/^mailto:/i,              ex:'mailto:contato@site.com'}
+];
+
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const byId = id => S.doc && S.doc.querySelector(`[data-ed-id="${id}"]`);
+const item = el => S.itens.find(i => i.el === el) || { id:null, el, tipos:[] };
+const nomeTag = el => NOMES_TAG[el.tagName] || 'Texto';
+
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+function temTexto(el){
+  if (IGNORAR_TEXTO.has(el.tagName)) return false;
+  for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) return true;
+  return false;
+}
+
+function resolver(u){ try { return new URL(u, S.base || S.doc.baseURI).href; } catch { return u; } }
+function urlFundo(el){
+  const m = (el.style.backgroundImage || '').match(/url\((['"]?)(.*?)\1\)/);
+  return m ? resolver(m[2]) : '';
+}
+function rgbHex(c){
+  const m = (c || '').match(/\d+(\.\d+)?/g);
+  if (!m || (m.length === 4 && +m[3] === 0)) return '#ffffff';
+  return '#' + m.slice(0,3).map(v => (+v).toString(16).padStart(2,'0')).join('');
+}
+function ehArquivo(el){
+  if (el.tagName !== 'A') return el.hasAttribute('data-baixar');
+  const h = el.getAttribute('href') || '';
+  return el.hasAttribute('download') || /^data:(?!image)/i.test(h) || /\.(pdf|docx?|xlsx?|pptx?|zip|rar|txt|csv|mp3|mp4)([?#]|$)/i.test(h);
+}
+function nomeArquivo(el){
+  const h = el.getAttribute('href') || el.getAttribute('data-link') || '';
+  const d = el.getAttribute('download') || el.getAttribute('data-baixar');
+  if (d) return d;
+  if (h.startsWith('data:')) return 'arquivo anexado';
+  try { return decodeURIComponent(h.split(/[?#]/)[0].split('/').pop()) || 'arquivo'; } catch { return 'arquivo'; }
+}
+function normalizarEmbed(v){
+  let m = v.match(/youtube\.com\/watch\?v=([\w-]+)/) || v.match(/youtu\.be\/([\w-]+)/);
+  if (m) return 'https://www.youtube.com/embed/' + m[1];
+  return v;
+}
+const lerDataURL = f => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(f); });
+const lerTexto = f => new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsText(f); });
+const carregarImg = src => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = src; });
+
+async function comprimir(file){
+  const url = await lerDataURL(file);
+  if (/svg|gif/i.test(file.type)) return url;
+  try {
+    const img = await carregarImg(url);
+    const max = 1920;
+    if (img.width <= max && file.size < 400 * 1024) return url;
+    const k = Math.min(1, max / img.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    let out = c.toDataURL('image/webp', 0.85);
+    if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/jpeg', 0.85);
+    return out;
+  } catch { return url; }
+}
+
+function preparar(html){
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  d.querySelectorAll('script').forEach(s => {
+    s.setAttribute('data-ed-type', s.hasAttribute('type') ? s.getAttribute('type') : '__nenhum__');
+    s.setAttribute('type', 'text/x-desligado');
+  });
+  d.querySelectorAll('*').forEach(el => {
+    for (const a of [...el.attributes]) {
+      if (/^on/i.test(a.name)) { el.setAttribute('data-edon-' + a.name, a.value); el.removeAttribute(a.name); }
+    }
+  });
+  if (S.base) {
+    const b = d.createElement('base'); b.href = S.base; b.setAttribute('data-ed-ui', '');
+    d.head.prepend(b);
+  }
+  d.documentElement.setAttribute('data-ed-modo', '');
+  const st = d.createElement('style'); st.setAttribute('data-ed-ui', ''); st.textContent = EDITOR_CSS;
+  d.head.appendChild(st);
+  return '<!DOCTYPE html>\n' + d.documentElement.outerHTML;
+}
+
+function serializar(){
+  if (!S.doc) return '';
+  const raiz = S.doc.documentElement.cloneNode(true);
+  raiz.querySelectorAll('[data-ed-ui]').forEach(n => n.remove());
+  const todos = [raiz, ...raiz.querySelectorAll('*')];
+  for (const el of todos) {
+    if (el.hasAttribute('data-ed-ce')) { el.removeAttribute('contenteditable'); el.removeAttribute('spellcheck'); }
+    if (el.tagName === 'SCRIPT' && el.hasAttribute('data-ed-type')) {
+      const t = el.getAttribute('data-ed-type');
+      t === '__nenhum__' ? el.removeAttribute('type') : el.setAttribute('type', t);
+    }
+    for (const a of [...el.attributes]) {
+      if (a.name.startsWith('data-edon-')) { el.setAttribute(a.name.slice(10), a.value); el.removeAttribute(a.name); }
+      else if (a.name.startsWith('data-ed-')) el.removeAttribute(a.name);
+    }
+    if (el.getAttribute('style') === '') el.removeAttribute('style');
+  }
+  return '<!DOCTYPE html>\n' + raiz.outerHTML;
+}
+
+function instrumentar(){
+  const d = S.doc; S.itens = []; let n = 0;
+  d.querySelectorAll('[data-ed-id]').forEach(e => { e.removeAttribute('data-ed-id'); e.removeAttribute('data-ed-tipo'); });
+  d.querySelectorAll('[data-ed-hover]').forEach(e => { if (e !== S.hover) e.removeAttribute('data-ed-hover'); });
+  d.querySelectorAll('[data-ed-sel]').forEach(e => { if (e !== S.sel) e.removeAttribute('data-ed-sel'); });
+  if (!d.body) return;
+  for (const el of d.body.querySelectorAll('*')) {
+    if (el.closest('script,style,noscript,template,svg,[data-ed-ui]')) continue;
+    const tipos = [];
+    if (el.tagName === 'IMG') tipos.push('foto');
+    if (/url\(/.test(el.style.backgroundImage || '')) tipos.push('fundo');
+    if (el.tagName === 'A' && el.hasAttribute('href')) tipos.push('link');
+    if (ehBotao(el)) tipos.push('botao');
+    if (['IFRAME','VIDEO','AUDIO'].includes(el.tagName) && el.getAttribute('src')) tipos.push('midia');
+    if (temTexto(el)) tipos.push('texto');
+    if (!tipos.length) continue;
+    const id = String(++n);
+    el.setAttribute('data-ed-id', id);
+    el.setAttribute('data-ed-tipo', tipos.join(' '));
+    S.itens.push({ id, el, tipos });
+  }
+}
+
+async function carregar(html, { novo = false, manterScroll = false, silencioso = false } = {}){
+  const y = manterScroll && S.doc ? S.doc.defaultView.scrollY : 0;
+  S.sel = null; S.hover = null; S.editando = null;
+  await new Promise(ok => { frame.onload = ok; frame.srcdoc = preparar(html); });
+  S.doc = frame.contentDocument;
+  instrumentar();
+  ligarEventos();
+  if (y) S.doc.defaultView.scrollTo(0, y);
+  $('#vazio').hidden = true; $('#moldura').hidden = false;
+  if (novo) {
+    S.hist = [serializar()]; S.futuro = [];
+    salvarLocal(S.hist[0]);
+    if (!silencioso) {
+      const c = t => S.itens.filter(i => i.tipos.includes(t)).length;
+      toast(`Pronto! Encontrei ${c('texto')} textos, ${c('foto') + c('fundo')} fotos e ${c('link')} links.`);
+    }
+  }
+  renderInspetor(); renderLateral(); atualizarBotoes();
+}
+
+function registrar({ render = true } = {}){
+  const html = serializar();
+  if (S.hist[S.hist.length - 1] !== html) {
+    S.hist.push(html);
+    if (S.hist.length > 40) S.hist.shift();
+    S.futuro = [];
+  }
+  salvarLocal(html);
+  atualizarBotoes();
+  if (render) renderLateral();
+}
+
+async function desfazer(){
+  if (S.hist.length < 2) return;
+  S.futuro.push(S.hist.pop());
+  await carregar(S.hist[S.hist.length - 1], { manterScroll: true });
+  salvarLocal(S.hist[S.hist.length - 1]);
+}
+async function refazer(){
+  if (!S.futuro.length) return;
+  const h = S.futuro.pop(); S.hist.push(h);
+  await carregar(h, { manterScroll: true });
+  salvarLocal(h);
+}
+
+let avisouCota = false;
+function salvarLocal(html){
+  try { localStorage.setItem(CHAVE, html); localStorage.setItem(CHAVE + '-base', S.base); }
+  catch { if (!avisouCota) { avisouCota = true; toast('O site ficou grande demais para o salvamento automático. Use "Baixar site".'); } }
+}
+
+function atualizarBotoes(){
+  $('#btnDesfazer').disabled = S.hist.length < 2;
+  $('#btnRefazer').disabled = !S.futuro.length;
+  $('#btnBaixar').disabled = $('#btnVer').disabled = !S.doc;
+}
+
+function rotulo(el){
+  const t = item(el).tipos;
+  if (t.includes('foto')) return S.sel === el ? 'Foto · clique para trocar' : 'Foto · clique para selecionar';
+  if (t.includes('botao') || (t.includes('link') && RE_BOTAO.test(el.getAttribute('class') || ''))) return 'Botão · clique para editar';
+  if (t.includes('texto')) return (t.includes('link') ? 'Link' : nomeTag(el)) + ' · clique para editar';
+  if (t.includes('link')) return 'Link';
+  if (t.includes('fundo')) return 'Imagem de fundo';
+  if (t.includes('midia')) return 'Vídeo / mapa';
+  return 'Bloco';
+}
+
+function marcarHover(el){
+  if (S.hover && S.hover !== el) S.hover.removeAttribute('data-ed-hover');
+  S.hover = el;
+  const etq = S.etq; if (!etq) return;
+  if (!el || el === S.editando) { etq.style.display = 'none'; if (el) el.removeAttribute('data-ed-hover'); return; }
+  el.setAttribute('data-ed-hover', '');
+  etq.textContent = rotulo(el);
+  const r = el.getBoundingClientRect();
+  etq.style.display = 'block';
+  etq.style.left = Math.max(4, r.left) + 'px';
+  etq.style.top = (r.top > 30 ? r.top - 28 : r.top + 6) + 'px';
+}
+
+function comecarEdicao(el){
+  if (S.editando === el) return;
+  if (S.editando) terminarEdicao(S.editando);
+  S.editando = el; S.antes = el.innerHTML;
+  el.setAttribute('contenteditable', 'true');
+  el.setAttribute('data-ed-ce', '');
+  el.setAttribute('spellcheck', 'false');
+  marcarHover(null);
+  setTimeout(() => { if (S.doc.activeElement !== el) el.focus(); }, 0);
+}
+
+function terminarEdicao(el){
+  el.removeAttribute('contenteditable'); el.removeAttribute('data-ed-ce'); el.removeAttribute('spellcheck');
+  if (S.editando === el) S.editando = null;
+  if (el.innerHTML !== S.antes) { registrar(); if (S.sel === el) renderInspetor(); }
+}
+
+function ligarEventos(){
+  const d = S.doc;
+  const etq = d.createElement('div');
+  etq.setAttribute('data-ed-ui', ''); etq.setAttribute('data-ed-etiqueta', '');
+  d.body.appendChild(etq); S.etq = etq;
+
+  d.addEventListener('mouseover', e => marcarHover(e.target.closest ? e.target.closest('[data-ed-id]') : null));
+  d.documentElement.addEventListener('mouseleave', () => marcarHover(null));
+  d.addEventListener('scroll', () => { if (S.etq) S.etq.style.display = 'none'; }, true);
+
+  d.addEventListener('mousedown', e => {
+    const el = e.target.closest && e.target.closest('[data-ed-id]');
+    if (el && item(el).tipos.includes('texto')) comecarEdicao(el);
+  }, true);
+
+  d.addEventListener('click', e => {
+    e.preventDefault();
+    const el = e.target.closest && e.target.closest('[data-ed-id]');
+    if (!el) { if (!S.editando) desselecionar(); return; }
+    if (S.sel === el && item(el).tipos.includes('foto')) { executar('trocar', el); return; }
+    if (S.sel !== el) selecionar(el);
+  }, true);
+
+  d.addEventListener('submit', e => e.preventDefault(), true);
+  d.addEventListener('dragstart', e => e.preventDefault());
+
+  d.addEventListener('focusout', e => {
+    if (e.target.hasAttribute && e.target.hasAttribute('data-ed-ce')) terminarEdicao(e.target);
+  });
+
+  d.addEventListener('keydown', e => {
+    const ed = e.target.closest && e.target.closest('[data-ed-ce]');
+    if (ed) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ed.blur(); }
+      else if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); d.execCommand('insertLineBreak'); }
+      else if (e.key === 'Escape') { ed.innerHTML = S.antes; ed.blur(); }
+      return;
+    }
+    atalhos(e);
+  });
+
+  d.addEventListener('paste', e => {
+    if (e.target.closest && e.target.closest('[data-ed-ce]')) {
+      e.preventDefault();
+      d.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+    }
+  });
+}
+
+function atalhos(e){
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? refazer() : desfazer(); }
+  else if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); refazer(); }
+  else if (e.key === 'Escape') { fecharModais(); desselecionar(); }
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select')) { if (e.key === 'Escape') fecharModais(); return; }
+  atalhos(e);
+});
+
+function selecionar(el, { rolar = false, inspetor = true } = {}){
+  if (S.sel && S.sel !== el) S.sel.removeAttribute('data-ed-sel');
+  S.sel = el;
+  if (el) {
+    el.setAttribute('data-ed-sel', '');
+    if (rolar) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  if (inspetor) renderInspetor();
+}
+function desselecionar(){
+  if (S.sel) S.sel.removeAttribute('data-ed-sel');
+  S.sel = null; renderInspetor();
+}
+
+const grupo = (titulo, conteudo) => `<div class="grupo"><label>${titulo}</label>${conteudo}</div>`;
+
+function renderInspetor(){
+  const el = S.sel;
+  $('#layout').classList.toggle('com-inspetor', !!el);
+  if (!el || !el.isConnected) { insp.hidden = true; insp.innerHTML = ''; return; }
+  const t = item(el).tipos;
+  const ehBotaoLink = t.includes('link') && RE_BOTAO.test(el.getAttribute('class') || '');
+  const titulo = t.includes('foto') ? 'Foto' : (t.includes('botao') || ehBotaoLink) ? 'Botão' : t.includes('link') ? 'Link' : t.includes('texto') ? nomeTag(el)
+               : t.includes('fundo') ? 'Imagem de fundo' : t.includes('midia') ? 'Vídeo / mapa' : 'Bloco';
+  const cs = S.doc.defaultView.getComputedStyle(el);
+  let h = `<div class="insp-topo"><div><b>${titulo}</b><small>&lt;${el.tagName.toLowerCase()}&gt;</small></div><button class="icone" data-acao="fechar" title="Fechar">${ic('x')}</button></div><div class="insp-corpo">`;
+
+  if (t.includes('texto') && el.childElementCount === 0)
+    h += grupo('Texto', `<textarea data-i="texto" rows="3">${esc(el.textContent.trim())}</textarea>`);
+  else if (t.includes('texto'))
+    h += `<p class="dica-p" style="margin-top:0">Clique no texto direto na página para editar.</p>`;
+
+  if (t.includes('botao')) {
+    const acao = el.hasAttribute('data-baixar') ? 'baixar' : el.hasAttribute('data-link') ? 'link' : '';
+    let extra = '';
+    if (acao === 'link') extra =
+      `<input data-i="botaoLink" value="${esc(el.getAttribute('data-link'))}" placeholder="https://  (ex.: página, WhatsApp, Instagram)">
+       <label class="check"><input type="checkbox" data-i="botaoAba" ${el.getAttribute('data-nova-aba') === '1' ? 'checked' : ''}> Abrir em nova aba</label>`;
+    if (acao === 'baixar') {
+      const temArq = !!el.getAttribute('data-link');
+      extra =
+      `<button class="pri largo" data-acao="anexar">${ic('clipe')}${temArq ? 'Trocar arquivo' : 'Escolher arquivo'}</button>
+       ${temArq ? `<p class="dica-p">Arquivo: <b>${esc(nomeArquivo(el))}</b></p>` : ''}
+       <label class="sub">Ou cole o link do arquivo</label>
+       <input data-i="botaoLink" value="${el.getAttribute('data-link') && !el.getAttribute('data-link').startsWith('data:') ? esc(el.getAttribute('data-link')) : ''}" placeholder="https://meusite.com/tabela.pdf">`;
+    }
+    h += grupo('Ação do botão',
+      `<div class="seg pequeno tres">${[['', 'Nenhuma'], ['link', 'Abrir link'], ['baixar', 'Baixar arquivo']].map(([v, n]) => `<button data-botao-acao="${v}" class="${acao === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+       ${extra}
+       <p class="dica-p">O link e o download funcionam no site publicado e em "Ver site".</p>`);
+  }
+
+  if (t.includes('link'))
+    h += grupo(ehBotaoLink ? 'Link ou download do botão' : 'Endereço do link',
+      `<input data-i="href" value="${esc(el.getAttribute('href'))}" placeholder="https://">
+       <label class="check"><input type="checkbox" data-i="blank" ${el.getAttribute('target') === '_blank' ? 'checked' : ''}> Abrir em nova aba</label>
+       <button class="sec largo" data-acao="anexar">${ic('clipe')}Anexar arquivo para download</button>`);
+
+  if (t.includes('foto'))
+    h += grupo('Foto',
+      `<img class="prev" src="${esc(el.currentSrc || el.src)}" alt="">
+       <button class="pri largo" data-acao="trocar">${ic('foto')}Trocar foto</button>
+       <label class="sub">Descrição da foto</label>
+       <input data-i="alt" value="${esc(el.alt)}" placeholder="Ex.: Sala de musculação">`);
+
+  if (t.includes('foto')) {
+    const a = el.closest('a');
+    const z = el.getAttribute('data-zoom') || '';
+    h += grupo('Link da foto',
+      `<input data-i="fotoLink" value="${esc(a ? a.getAttribute('href') : '')}" placeholder="https://  (vazio = foto sem link)">
+       <label class="check"><input type="checkbox" data-i="fotoBlank" ${a && a.getAttribute('target') === '_blank' ? 'checked' : ''} ${a ? '' : 'disabled'}> Abrir em nova aba</label>`);
+    h += grupo('Zoom na foto',
+      `<div class="seg pequeno tres">${[['', 'Sem zoom'], ['hover', 'Passar o mouse'], ['clique', 'Ampliar ao clicar']].map(([v, n]) => `<button data-zoom-op="${v}" class="${z === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+       <p class="dica-p">${a && z === 'clique' ? 'Esta foto tem link: no site, o clique abre o link em vez do zoom.' : 'O zoom funciona no site publicado e em "Ver site".'}</p>`);
+  }
+
+  if (t.includes('fundo'))
+    h += grupo('Imagem de fundo',
+      `<img class="prev" src="${esc(urlFundo(el))}" alt="">
+       <button class="pri largo" data-acao="trocarFundo">${ic('foto')}Trocar imagem de fundo</button>`);
+
+  if (t.includes('midia'))
+    h += grupo('Endereço do vídeo ou mapa',
+      `<input data-i="src" value="${esc(el.getAttribute('src'))}">
+       <p class="dica-p">Aceita links do YouTube e o link de incorporar do Google Maps.</p>`);
+
+  if (t.includes('texto')) {
+    const tam = parseInt(cs.fontSize) || 16;
+    const al = cs.textAlign === 'start' ? 'left' : cs.textAlign === 'end' ? 'right' : cs.textAlign;
+    h += grupo('Estilo do texto',
+      `<div class="linha"><span class="sub">Cor</span><input type="color" data-i="cor" value="${rgbHex(cs.color)}"></div>
+       <div class="linha"><span class="sub">Tamanho</span><input type="range" min="10" max="96" data-i="tam" value="${tam}"><span class="val">${tam}px</span></div>
+       <div class="seg pequeno">${['left','center','right'].map(a => `<button data-alinhar="${a}" class="${al === a ? 'on' : ''}">${{left:'Esquerda',center:'Centro',right:'Direita'}[a]}</button>`).join('')}</div>`);
+  } else if (!t.includes('foto') && !t.includes('midia')) {
+    h += grupo('Cor de fundo', `<div class="linha"><input type="color" data-i="fundoCor" value="${rgbHex(cs.backgroundColor)}"></div>`);
+  }
+
+  const disp = el.getAttribute('data-esconder') || '';
+  h += grupo('Aparece em',
+    `<div class="seg pequeno tres">${[['', 'Todos'], ['celular', 'Só computador'], ['computador', 'Só celular']].map(([v, n]) => `<button data-disp="${v}" class="${disp === v ? 'on' : ''}">${n}</button>`).join('')}</div>
+     ${disp ? `<p class="dica-p">Use a prévia ${disp === 'celular' ? 'Celular' : 'Computador'} no topo para conferir: lá ele aparece apagado.</p>` : ''}`);
+
+  h += `<div class="insp-acoes">
+    <button class="btn-pai" data-acao="pai">${ic('bloco')}Selecionar o bloco inteiro</button>
+    <div class="acoes-grade">
+      <button data-acao="duplicar">${ic('copiar')}Duplicar</button>
+      <button data-acao="excluir" class="perigo">${ic('lixo')}Excluir</button>
+      <button data-acao="subir">${ic('cima')}Subir</button>
+      <button data-acao="descer">${ic('baixo')}Descer</button>
+    </div></div></div>`;
+  insp.innerHTML = h; insp.hidden = false;
+}
+
+insp.addEventListener('input', e => {
+  const el = S.sel, f = e.target.dataset.i; if (!el || !f) return;
+  const v = e.target.value;
+  if (f === 'texto') el.textContent = v;
+  else if (f === 'href') el.setAttribute('href', v);
+  else if (f === 'alt') el.alt = v;
+  else if (f === 'cor') el.style.color = v;
+  else if (f === 'tam') { el.style.fontSize = v + 'px'; e.target.nextElementSibling.textContent = v + 'px'; }
+  else if (f === 'fundoCor') el.style.backgroundColor = v;
+});
+insp.addEventListener('change', e => {
+  const el = S.sel, f = e.target.dataset.i; if (!el) return;
+  if (f === 'blank') {
+    if (e.target.checked) { el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener'); }
+    else { el.removeAttribute('target'); el.removeAttribute('rel'); }
+  }
+  if (f === 'src') { el.setAttribute('src', normalizarEmbed(e.target.value.trim())); e.target.value = el.getAttribute('src'); }
+  if (f === 'fotoLink') {
+    const v = e.target.value.trim();
+    let a = el.closest('a');
+    if (v) {
+      if (!a) { a = S.doc.createElement('a'); el.before(a); a.appendChild(el); }
+      a.setAttribute('href', v);
+    } else if (a) {
+      if (a.children.length === 1 && !a.textContent.trim()) a.replaceWith(el);
+      else a.removeAttribute('href');
+    }
+    instrumentar(); registrar(); selecionar(el);
+    toast(v ? 'Link colocado na foto.' : 'Link removido da foto.');
+    return;
+  }
+  if (f === 'botaoLink') {
+    garantirRecursos();
+    el.setAttribute('data-link', e.target.value.trim());
+    if (el.hasAttribute('data-baixar') && e.target.value.trim()) el.setAttribute('data-baixar', nomeArquivo(el) === 'arquivo anexado' ? '' : (e.target.value.trim().split(/[?#]/)[0].split('/').pop() || ''));
+    registrar(); renderInspetor(); return;
+  }
+  if (f === 'botaoAba') {
+    if (e.target.checked) el.setAttribute('data-nova-aba', '1'); else el.removeAttribute('data-nova-aba');
+  }
+  if (f === 'fotoBlank') {
+    const a = el.closest('a');
+    if (a) { if (e.target.checked) { a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener'); } else { a.removeAttribute('target'); a.removeAttribute('rel'); } }
+  }
+  registrar();
+});
+
+function painelTextos(){
+  const its = S.itens.filter(i => i.tipos.includes('texto'));
+  if (!its.length) return '<p class="nada">Nenhum texto encontrado.</p>';
+  return `<div class="busca"><input id="busca" placeholder="Buscar texto..."></div>` + its.map(i => {
+    const t = i.el.textContent.trim().replace(/\s+/g, ' ');
+    const simples = i.el.childElementCount === 0;
+    const linhas = Math.min(6, Math.max(1, Math.ceil(t.length / 34)));
+    return `<div class="campo" data-busca="${esc(t.toLowerCase())}">
+      <div class="campo-topo"><span>${nomeTag(i.el)}</span><button class="ir" data-ir="${i.id}" title="Mostrar na página">${ic('olho')}</button></div>
+      ${simples
+        ? `<textarea data-f="texto" data-id="${i.id}" rows="${linhas}">${esc(i.el.textContent.trim())}</textarea>`
+        : `<button class="misto" data-ir="${i.id}" data-editar="1">${esc(t.slice(0, 140))}<em>Editar na página</em></button>`}
+    </div>`;
+  }).join('');
+}
+
+function painelFotos(){
+  const its = S.itens.filter(i => i.tipos.includes('foto') || i.tipos.includes('fundo'));
+  if (!its.length) return '<p class="nada">Nenhuma foto encontrada no modelo.</p>';
+  const fotos = its.filter(i => i.tipos.includes('foto'));
+  const zs = new Set(fotos.map(i => i.el.getAttribute('data-zoom') || ''));
+  const zAtual = zs.size === 1 ? [...zs][0] : null;
+  const zoomTodas = fotos.length ? `<div class="grupo"><label>Zoom em todas as fotos</label><div class="seg pequeno tres">${[['', 'Sem zoom'], ['hover', 'Passar o mouse'], ['clique', 'Ampliar ao clicar']].map(([v, n]) => `<button data-zoom-todas="${v}" class="${zAtual === v ? 'on' : ''}">${n}</button>`).join('')}</div></div>` : '';
+  return zoomTodas + `<p class="dica-p" style="margin-top:0">Clique numa foto para ver onde ela está, ou em "Trocar" para enviar outra. Para colocar link ou zoom em uma foto só, clique nela na página.</p><div class="grade">` + its.map(i => {
+    const ehFoto = i.tipos.includes('foto');
+    const src = ehFoto ? (i.el.currentSrc || i.el.getAttribute('src') || '') : urlFundo(i.el);
+    return `<div class="foto-card">
+      <button class="thumb" data-ir="${i.id}"><img src="${esc(src)}" alt=""></button>
+      <div class="foto-info"><span>${ehFoto ? (esc(i.el.alt) || 'Foto') : 'Fundo'}</span><button class="mini" data-acao="trocar" data-id="${i.id}">Trocar</button></div>
+    </div>`;
+  }).join('') + '</div>';
+}
+
+function painelLinks(){
+  const links = S.itens.filter(i => i.tipos.includes('link') && !ehArquivo(i.el));
+  const usados = new Set();
+  const achados = [], faltando = [];
+  for (const c of CATEGORIAS) {
+    const els = links.filter(i => c.re.test(i.el.getAttribute('href') || ''));
+    els.forEach(i => usados.add(i));
+    (els.length ? achados : faltando).push({ ...c, els });
+  }
+  let h = '<h4>Links importantes</h4>';
+  h += achados.map(g => `<div class="imp">
+      <div class="imp-topo"><span class="imp-ic" style="background:${g.cor}">${g.sigla}</span><b>${g.nome}</b>
+        ${g.els.length > 1 ? `<small>${g.els.length} lugares</small>` : ''}
+        <button class="ir" data-ir="${g.els[0].id}" title="Mostrar na página">${ic('olho')}</button></div>
+      <input data-f="cat" data-ids="${g.els.map(i => i.id).join(',')}" value="${esc(g.els[0].el.getAttribute('href'))}" placeholder="${esc(g.ex)}">
+    </div>`).join('') || '<p class="nada">Nenhum link de rede social, WhatsApp ou mapa no modelo.</p>';
+  if (faltando.length) h += `<div class="faltando">Não estão no modelo: ${faltando.map(f => f.nome).join(', ')}.</div>`;
+
+  const botoes = S.itens.filter(i => i.tipos.includes('botao'));
+  if (botoes.length) {
+    h += '<h4>Botões</h4>' + botoes.map(i => {
+      const baixar = i.el.hasAttribute('data-baixar'), lk = i.el.getAttribute('data-link');
+      const nome = esc(i.el.textContent.trim().slice(0, 40)) || 'Botão';
+      if (i.el.hasAttribute('data-link') && !baixar)
+        return `<div class="campo"><div class="campo-topo"><span>${nome}</span><button class="ir" data-ir="${i.id}">${ic('olho')}</button></div>
+          <input data-f="blink" data-id="${i.id}" value="${esc(lk)}" placeholder="https://"></div>`;
+      return `<div class="campo"><div class="campo-topo"><span>${nome}</span><button class="ir" data-ir="${i.id}">${ic('olho')}</button></div>
+        <button class="misto" data-ir="${i.id}">${baixar ? (lk ? 'Baixa: ' + esc(nomeArquivo(i.el)) : 'Download sem arquivo') : 'Sem link'}<em>Configurar o botão</em></button></div>`;
+    }).join('');
+  }
+
+  const outros = links.filter(i => !usados.has(i));
+  if (outros.length) {
+    h += '<h4>Outros links</h4>' + outros.map(i => `<div class="campo">
+      <div class="campo-topo"><span>${esc(i.el.textContent.trim().slice(0, 40)) || (i.el.querySelector('img') ? 'Link da foto' : '(link sem texto)')}</span><button class="ir" data-ir="${i.id}">${ic('olho')}</button></div>
+      <input data-f="href" data-id="${i.id}" value="${esc(i.el.getAttribute('href'))}">
+    </div>`).join('');
+  }
+  return h;
+}
+
+function painelArquivos(){
+  const arqs = S.itens.filter(i => (i.tipos.includes('link') || i.tipos.includes('botao')) && ehArquivo(i.el));
+  const midias = S.itens.filter(i => i.tipos.includes('midia'));
+  let h = '<h4>Arquivos para download</h4>';
+  h += arqs.length ? arqs.map(i => `<div class="arq">
+      <span class="arq-ic">${ic('arquivo')}</span>
+      <div class="arq-nome"><b>${esc(nomeArquivo(i.el))}</b><small>${esc(i.el.textContent.trim().slice(0, 40))}</small></div>
+      <button class="mini" data-acao="anexar" data-id="${i.id}">Trocar</button>
+    </div>`).join('') : '<p class="nada">Nenhum link de arquivo no modelo.</p>';
+  h += '<p class="dica-p">Para colocar um arquivo em qualquer botão ou link, clique nele na página e use "Anexar arquivo".</p>';
+  h += '<h4>Vídeos e mapas</h4>';
+  h += midias.length ? midias.map(i => `<div class="campo">
+      <div class="campo-topo"><span>${i.el.tagName === 'IFRAME' ? 'Mapa ou vídeo incorporado' : 'Vídeo'}</span><button class="ir" data-ir="${i.id}">${ic('olho')}</button></div>
+      <input data-f="src" data-id="${i.id}" value="${esc(i.el.getAttribute('src'))}">
+    </div>`).join('') : '<p class="nada">Nenhum vídeo ou mapa no modelo.</p>';
+  return h;
+}
+
+const RE_COR = /#([0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-f])/gi;
+const normCor = g => '#' + (g.length === 3 ? g.split('').map(c => c + c).join('') : g).toLowerCase();
+const estilos = () => [...S.doc.querySelectorAll('style:not([data-ed-ui])')];
+function coletarCores(){
+  const m = new Map();
+  estilos().forEach(st => { for (const x of st.textContent.matchAll(RE_COR)) { const n = normCor(x[1]); m.set(n, (m.get(n) || 0) + 1); } });
+  return m;
+}
+function trocarCor(antiga, nova){
+  estilos().forEach(st => { st.textContent = st.textContent.replace(RE_COR, (m, g) => normCor(g) === antiga ? nova : m); });
+}
+function painelCores(){
+  const cores = coletarCores();
+  if (!cores.size) return '<p class="nada">Nenhuma cor encontrada nos estilos do modelo.</p>';
+  return `<p class="dica-p" style="margin-top:0">Cores do estilo do site. Ao mudar uma cor, todos os lugares que usam ela mudam juntos.</p><div class="cores">` +
+    [...cores].sort((a, b) => b[1] - a[1]).map(([hex, n]) => `<label class="cor">
+      <input type="color" data-f="corglobal" data-hex="${hex}" value="${hex}">
+      <span class="cor-hex">${hex}</span><small>${n}×</small></label>`).join('') + '</div>';
+}
+
+function painelCodigo(){
+  const linhas = serializar().split('\n').length;
+  return `<p class="dica-p" style="margin-top:0">Edite o HTML completo do site, linha por linha. Ao aplicar, o editor lê tudo de novo e atualiza as abas.</p>
+    <button class="pri largo" data-acao="codigo">${ic('codigo')}Abrir editor de código</button>
+    <p class="dica-p">${linhas} linhas · ${S.itens.length} partes editáveis reconhecidas.</p>`;
+}
+
+function renderLateral(){
+  document.querySelectorAll('.aba').forEach(b => b.classList.toggle('on', b.dataset.aba === S.aba));
+  if (!S.doc) { painel.innerHTML = '<p class="nada">Importe um HTML para começar.</p>'; return; }
+  const c = f => S.itens.filter(f).length || '';
+  const n = (aba, v) => { const s = document.querySelector(`.aba[data-aba="${aba}"] .n`); if (s) s.textContent = v; };
+  n('textos', c(i => i.tipos.includes('texto')));
+  n('fotos', c(i => i.tipos.includes('foto') || i.tipos.includes('fundo')));
+  n('links', c(i => i.tipos.includes('link') && !ehArquivo(i.el)));
+  n('arquivos', c(i => ((i.tipos.includes('link') || i.tipos.includes('botao')) && ehArquivo(i.el)) || i.tipos.includes('midia')));
+  n('cores', coletarCores().size || '');
+  const topo = painel.scrollTop;
+  painel.innerHTML = ({ textos: painelTextos, fotos: painelFotos, links: painelLinks, arquivos: painelArquivos, cores: painelCores, codigo: painelCodigo })[S.aba]();
+  painel.scrollTop = topo;
+}
+
+painel.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'busca') {
+    const q = t.value.toLowerCase().trim();
+    painel.querySelectorAll('.campo').forEach(c => c.hidden = q && !c.dataset.busca.includes(q));
+    return;
+  }
+  const el = t.dataset.id ? byId(t.dataset.id) : null;
+  switch (t.dataset.f) {
+    case 'texto': if (el) el.textContent = t.value; break;
+    case 'href': if (el) el.setAttribute('href', t.value); break;
+    case 'blink': if (el) el.setAttribute('data-link', t.value); break;
+    case 'cat': t.dataset.ids.split(',').forEach(id => { const x = byId(id); if (x) x.setAttribute('href', t.value); }); break;
+    case 'corglobal': trocarCor(t.dataset.hex, t.value); t.dataset.hex = t.value; t.nextElementSibling.textContent = t.value; break;
+  }
+});
+painel.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.f === 'src') { const el = byId(t.dataset.id); if (el) { el.setAttribute('src', normalizarEmbed(t.value.trim())); t.value = el.getAttribute('src'); } }
+  if (t.dataset.f) registrar({ render: false });
+});
+painel.addEventListener('focusin', e => {
+  const id = e.target.dataset.id || (e.target.dataset.ids || '').split(',')[0];
+  const el = id && byId(id);
+  if (el) selecionar(el, { rolar: true, inspetor: false });
+});
+
+function estrutura(el){
+  instrumentar(); registrar();
+  if (el) selecionar(el, { rolar: true }); else desselecionar();
+}
+
+function executar(acao, el){
+  switch (acao) {
+    case 'importar': abrirImportar(); break;
+    case 'exemplo': S.base = ''; fecharModais(); carregar(EXEMPLO, { novo: true }); break;
+    case 'codigo': abrirCodigo(); break;
+    case 'baixar': baixar(); break;
+    case 'ver': verSite(); break;
+    case 'desfazer': desfazer(); break;
+    case 'refazer': refazer(); break;
+    case 'fechar': desselecionar(); break;
+    case 'trocar': if (el) { S.alvo = { el, modo: item(el).tipos.includes('foto') ? 'foto' : 'fundo' }; $('#inputFoto').click(); } break;
+    case 'trocarFundo': if (el) { S.alvo = { el, modo: 'fundo' }; $('#inputFoto').click(); } break;
+    case 'anexar': if (el) { S.alvo = { el }; $('#inputArquivo').click(); } break;
+    case 'pai': {
+      const p = el && el.parentElement;
+      if (p && p !== S.doc.body && p !== S.doc.documentElement) selecionar(p);
+      else toast('Esse já é o bloco principal da página.');
+      break;
+    }
+    case 'duplicar': {
+      if (!el) break;
+      const c = el.cloneNode(true);
+      [c, ...c.querySelectorAll('*')].forEach(x => { x.removeAttribute('data-ed-sel'); x.removeAttribute('data-ed-hover'); });
+      el.after(c); estrutura(c); toast('Duplicado.');
+      break;
+    }
+    case 'subir': { const p = el && el.previousElementSibling; if (p && !p.hasAttribute('data-ed-ui')) { p.before(el); estrutura(el); } break; }
+    case 'descer': { const n = el && el.nextElementSibling; if (n && !n.hasAttribute('data-ed-ui')) { n.after(el); estrutura(el); } break; }
+    case 'excluir': if (el) { el.remove(); S.sel = null; estrutura(null); toast('Excluído. Use Ctrl+Z para desfazer.'); } break;
+  }
+}
+
+document.addEventListener('click', e => {
+  if (e.target.classList.contains('modal')) { fecharModais(); return; }
+  if (e.target.closest('[data-fechar]')) { fecharModais(); return; }
+  const b = e.target.closest('[data-acao]');
+  if (b) { const id = b.dataset.id; executar(b.dataset.acao, id ? byId(id) : S.sel); return; }
+  const ir = e.target.closest('[data-ir]');
+  if (ir) {
+    const el = byId(ir.dataset.ir);
+    if (el) { selecionar(el, { rolar: true }); if (ir.dataset.editar) { comecarEdicao(el); el.focus(); } }
+    return;
+  }
+  const zo = e.target.closest('[data-zoom-op]');
+  if (zo && S.sel) {
+    const v = zo.dataset.zoomOp;
+    if (v) { garantirRecursos(); S.sel.setAttribute('data-zoom', v); } else S.sel.removeAttribute('data-zoom');
+    registrar(); renderInspetor(); return;
+  }
+  const ba = e.target.closest('[data-botao-acao]');
+  if (ba && S.sel) {
+    const v = ba.dataset.botaoAcao, el = S.sel;
+    if (!v) { el.removeAttribute('data-link'); el.removeAttribute('data-baixar'); el.removeAttribute('data-nova-aba'); }
+    else {
+      garantirRecursos();
+      if (!el.hasAttribute('data-link')) el.setAttribute('data-link', '');
+      if (v === 'baixar') { el.setAttribute('data-baixar', el.getAttribute('data-baixar') || ''); el.removeAttribute('data-nova-aba'); }
+      else { el.removeAttribute('data-baixar'); if ((el.getAttribute('data-link') || '').startsWith('data:')) el.setAttribute('data-link', ''); }
+    }
+    registrar(); renderInspetor(); return;
+  }
+  const zt = e.target.closest('[data-zoom-todas]');
+  if (zt && S.doc) {
+    const v = zt.dataset.zoomTodas;
+    if (v) garantirRecursos();
+    S.itens.filter(i => i.tipos.includes('foto')).forEach(i => v ? i.el.setAttribute('data-zoom', v) : i.el.removeAttribute('data-zoom'));
+    registrar(); renderInspetor();
+    toast(v ? 'Zoom aplicado em todas as fotos.' : 'Zoom removido de todas as fotos.');
+    return;
+  }
+  const dp = e.target.closest('[data-disp]');
+  if (dp && S.sel) {
+    const v = dp.dataset.disp;
+    if (v) { garantirRecursos(); S.sel.setAttribute('data-esconder', v); } else S.sel.removeAttribute('data-esconder');
+    registrar(); renderInspetor();
+    if (v) toast(v === 'celular' ? 'Agora só aparece no computador.' : 'Agora só aparece no celular.');
+    return;
+  }
+  const al = e.target.closest('[data-alinhar]');
+  if (al && S.sel) { S.sel.style.textAlign = al.dataset.alinhar; registrar(); renderInspetor(); return; }
+  const ab = e.target.closest('[data-aba]');
+  if (ab) { S.aba = ab.dataset.aba; renderLateral(); return; }
+  const dv = e.target.closest('[data-largura]');
+  if (dv) {
+    document.querySelectorAll('[data-largura]').forEach(x => x.classList.toggle('on', x === dv));
+    const m = $('#moldura'); m.style.width = dv.dataset.largura; m.classList.toggle('celular', dv.dataset.largura === '390px');
+  }
+});
+
+$('#inputFoto').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !S.alvo) return;
+  const url = await comprimir(f);
+  const { el, modo } = S.alvo;
+  if (modo === 'fundo') {
+    const bg = el.style.backgroundImage || '';
+    el.style.backgroundImage = /url\(/.test(bg) ? bg.replace(/url\((['"]?).*?\1\)/, () => `url("${url}")`) : `url("${url}")`;
+  } else {
+    el.src = url; el.removeAttribute('srcset'); el.removeAttribute('sizes');
+    if (el.parentElement && el.parentElement.tagName === 'PICTURE') el.parentElement.querySelectorAll('source').forEach(s => s.remove());
+  }
+  registrar(); renderInspetor(); toast('Foto atualizada.');
+});
+
+$('#inputArquivo').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || !S.alvo) return;
+  const el = S.alvo.el;
+  if (el.tagName === 'A') {
+    el.setAttribute('href', await lerDataURL(f));
+    el.setAttribute('download', f.name);
+  } else {
+    garantirRecursos();
+    el.setAttribute('data-link', await lerDataURL(f));
+    el.setAttribute('data-baixar', f.name);
+    el.removeAttribute('data-nova-aba');
+  }
+  instrumentar(); registrar(); renderInspetor();
+  toast(f.size > 5e6 ? `"${f.name}" anexado. Arquivo grande: o site vai ficar mais pesado.` : `"${f.name}" anexado.`);
+});
+
+function fecharModais(){ document.querySelectorAll('.modal').forEach(m => m.hidden = true); }
+
+function abrirImportar(){
+  $('#baseImportar').value = S.base || '';
+  $('#modalImportar').hidden = false;
+  setTimeout(() => $('#txtImportar').focus(), 50);
+}
+$('#btnExemplo').addEventListener('click', () => { $('#txtImportar').value = EXEMPLO; });
+$('#arqImportar').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f) { $('#txtImportar').value = await lerTexto(f); toast(`"${f.name}" carregado. Clique em "Ler e editar".`); }
+});
+$('#btnCarregar').addEventListener('click', async () => {
+  const v = $('#txtImportar').value.trim();
+  if (!v) { toast('Cole um HTML ou envie um arquivo primeiro.'); return; }
+  if (!/<[a-z!]/i.test(v)) { toast('Isso não parece ser HTML.'); return; }
+  if (S.hist.length > 1 && !confirm('Isso substitui o site que está sendo editado. Continuar?')) return;
+  S.base = $('#baseImportar').value.trim();
+  fecharModais();
+  await carregar(v, { novo: true });
+  $('#txtImportar').value = '';
+});
+
+function abrirCodigo(){
+  if (!S.doc) { toast('Importe um HTML primeiro.'); return; }
+  $('#txtCodigo').value = serializar();
+  $('#modalCodigo').hidden = false;
+}
+$('#txtCodigo').addEventListener('keydown', e => {
+  if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); }
+});
+$('#btnAplicarCodigo').addEventListener('click', async () => {
+  fecharModais();
+  await carregar($('#txtCodigo').value, { manterScroll: true });
+  registrar();
+  toast('Código aplicado.');
+});
+
+function nomeDoArquivo(){
+  const t = (S.doc && S.doc.title) || 'site';
+  return (t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'site') + '.html';
+}
+function baixar(){
+  const url = URL.createObjectURL(new Blob([serializar()], { type: 'text/html' }));
+  const a = document.createElement('a'); a.href = url; a.download = nomeDoArquivo();
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast('Site baixado.');
+}
+function verSite(){
+  const url = URL.createObjectURL(new Blob([serializar()], { type: 'text/html' }));
+  window.open(url, '_blank');
+}
+
+(function iniciar(){
+  let salvo = null;
+  try { salvo = localStorage.getItem(CHAVE); S.base = localStorage.getItem(CHAVE + '-base') || ''; } catch {}
+  renderLateral(); atualizarBotoes();
+  if (salvo) carregar(salvo, { novo: true, silencioso: true });
+})();
+
+</script>
+<script>
+// ================= Zek Editor — versão GitHub Pages =================
+// Publica os sites como arquivos no repositório do GitHub (GitHub Pages).
+// Download continua pela função pública do Supabase.
+
+// ---- Tema Zek dentro da prévia (contornos laranja) ----
+const ZEK_CSS = `
+[data-ed-hover]{outline:2px dashed #f97316 !important}
+[data-ed-sel]{outline:2px solid #ea580c !important}
+[data-ed-ce]{outline:2px solid #ea580c !important;background-color:rgba(249,115,22,.08) !important}
+[data-ed-etiqueta]{background:#0a0a0a !important;color:#fff !important;border-left:3px solid #f97316 !important;box-shadow:0 4px 12px rgba(0,0,0,.3) !important}
+`;
+const _ligarEventosOriginal = ligarEventos;
+ligarEventos = function(){
+  _ligarEventosOriginal();
+  const st = S.doc.createElement('style');
+  st.setAttribute('data-ed-ui', ''); st.textContent = ZEK_CSS;
+  S.doc.head.appendChild(st);
+};
+if (S.doc) { const st = S.doc.createElement('style'); st.setAttribute('data-ed-ui', ''); st.textContent = ZEK_CSS; S.doc.head.appendChild(st); }
+
+// ---- Botão Recomeçar ----
+document.querySelector('.ic-recomecar').outerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>';
+function recomecar(){
+  if (S.doc && !confirm('Recomeçar do zero?\n\nO site que está sendo editado será apagado deste navegador. Se quiser guardar, clique em "Baixar arquivo HTML" antes.')) return;
+  try { localStorage.removeItem(CHAVE); localStorage.removeItem(CHAVE + '-base'); localStorage.removeItem('zek-ultimo-nome'); } catch {}
+  Object.assign(S, { doc:null, itens:[], sel:null, hover:null, editando:null, antes:'', hist:[], futuro:[], aba:'textos', base:'', alvo:null, etq:null });
+  frame.onload = null; frame.removeAttribute('srcdoc'); frame.src = 'about:blank';
+  $('#moldura').hidden = true; $('#vazio').hidden = false;
+  insp.hidden = true; insp.innerHTML = ''; $('#layout').classList.remove('com-inspetor');
+  document.querySelectorAll('.aba .n').forEach(n => n.textContent = '');
+  document.querySelectorAll('[data-largura]').forEach(x => x.classList.toggle('on', x.dataset.largura === '100%'));
+  const m = $('#moldura'); m.style.width = ''; m.classList.remove('celular');
+  $('#txtImportar').value = ''; $('#baseImportar').value = '';
+  fecharModais(); renderLateral(); atualizarBotoes();
+  toast('Tudo zerado. Comece de novo importando um HTML.');
+}
+$('#btnRecomecar').addEventListener('click', recomecar);
+
+// ================= Configuração GitHub =================
+const GH_OWNER = 'rrlovelove34-crypto';
+const GH_REPO  = 'zek-sites';
+const GH_PAGES = 'https://rrlovelove34-crypto.github.io/zek-sites';
+const SITE_DIR = 'sites';
+const NOME_SITE_VALIDO = /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/;
+
+const virarNome = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');
+const lerLocal = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+
+const ghToken = () => lerLocal('zek-gh-token');
+function b64enc(str){ return btoa(unescape(encodeURIComponent(str))); }
+function b64dec(b){ return decodeURIComponent(escape(atob(String(b || '').replace(/\s+/g, '')))); }
+
+async function ghReq(method, caminho, corpo){
+  return fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/${caminho}`, {
+    method,
+    headers: {
+      Authorization: 'Bearer ' + ghToken(),
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(corpo ? { 'Content-Type': 'application/json' } : {})
+    },
+    body: corpo ? JSON.stringify(corpo) : undefined
+  });
+}
+async function ghArquivo(caminho){
+  const r = await ghReq('GET', 'contents/' + caminho + '?ref=main');
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('gh ' + r.status);
+  return r.json();
+}
+
+// ================= Barra de endereço do modal =================
+$('#pubHost').textContent = GH_PAGES.replace(/^https?:\/\//, '') + '/' + SITE_DIR + '/';
+
+// Transforma o campo "Chave de publicação" em "Token do GitHub"
+(function(){
+  const inp = $('#pubChave');
+  if (inp){
+    inp.placeholder = 'Cole seu token do GitHub (ghp_...)';
+    const lab = inp.previousElementSibling;
+    if (lab && lab.classList.contains('sub')) lab.textContent = 'Token do GitHub';
+    const dica = inp.nextElementSibling;
+    if (dica && dica.classList.contains('dica-p')) dica.textContent = 'O token fica lembrado só neste navegador.';
+  }
+})();
+
+function abrirPublicar(){
+  if (!S.doc) { toast('Importe um HTML primeiro.'); return; }
+  $('#pubNome').value = lerLocal('zek-ultimo-nome') || virarNome(S.doc.title) || 'meu-site';
+  $('#pubChave').value = ghToken();
+  $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
+  $('#modalPublicar').hidden = false;
+  setTimeout(() => ($('#pubChave').value ? $('#pubNome') : $('#pubChave')).focus(), 50);
+}
+
+function htmlParaPublicar(){
+  let html = serializar();
+  if (S.base && !/<base\s/i.test(html)) html = html.replace(/<head([^>]*)>/i, `<head$1>\n<base href="${S.base.replace(/"/g, '&quot;')}">`);
+  return html;
+}
+
+async function publicar(){
+  const nome = virarNome($('#pubNome').value);
+  $('#pubNome').value = nome;
+  const token = $('#pubChave').value.trim();
+  if (!NOME_SITE_VALIDO.test(nome)) { toast('Nome inválido: use de 3 a 50 letras minúsculas, números ou hífen.'); $('#pubNome').focus(); return; }
+  if (!token) { toast('Cole o token do GitHub.'); $('#pubChave').focus(); return; }
+  gravarLocal('zek-gh-token', token);
+  const html = htmlParaPublicar();
+  const mb = new Blob([html]).size / 1e6;
+  if (mb > 25) { toast(`O site ficou com ${mb.toFixed(1)} MB e o limite é 25 MB. Use fotos menores.`); return; }
+  const btn = $('#pubEnviar'); btn.disabled = true; btn.textContent = 'Publicando...';
+  try {
+    const caminho = `${SITE_DIR}/${nome}/index.html`;
+    let sha = null;
+    try { const ex = await ghArquivo(caminho); if (ex) sha = ex.sha; } catch {}
+    const corpo = { message: `Publica ${nome}`, content: b64enc(html), branch: 'main' };
+    if (sha) corpo.sha = sha;
+    const r = await ghReq('PUT', 'contents/' + caminho, corpo);
+    if (!r.ok) {
+      if (r.status === 401 || r.status === 403) toast('Token do GitHub inválido ou sem permissão de escrita.');
+      else if (r.status === 404) toast('Repositório não encontrado. Confira o nome do repositório e o token.');
+      else toast('Não foi possível publicar agora. Tente de novo.');
+      return;
+    }
+    gravarLocal('zek-ultimo-nome', nome);
+    const url = `${GH_PAGES}/${SITE_DIR}/${nome}/`;
+    $('#pubLink').textContent = url.replace(/^https?:\/\//, ''); $('#pubLink').href = url; $('#pubAbrir').href = url;
+    $('#pubForm').hidden = true; $('#pubOk').hidden = false; $('#pubEnviar').hidden = true;
+    const ok = $('#pubOk');
+    if (ok && !ok.querySelector('.zek-espera')) {
+      const p = document.createElement('p'); p.className = 'dica-p zek-espera'; p.style.marginTop = '10px';
+      p.textContent = 'O site fica no ar em até ~1 minuto (o GitHub precisa processar). Se abrir e der 404, aguarde e atualize.';
+      ok.appendChild(p);
+    }
+  } catch {
+    toast('Sem conexão com o GitHub. Verifique a internet e tente de novo.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Publicar';
+  }
+}
+
+$('#btnBaixar').addEventListener('click', abrirPublicar);
+$('#pubEnviar').addEventListener('click', publicar);
+$('#pubNome').addEventListener('keydown', e => { if (e.key === 'Enter') publicar(); });
+$('#pubChave').addEventListener('keydown', e => { if (e.key === 'Enter') publicar(); });
+$('#pubBaixar').addEventListener('click', () => baixar());
+$('#pubCopiar').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#pubLink').href); toast('Link copiado.'); }
+  catch { toast('Copie o link: ' + $('#pubLink').href); }
+});
+
+// ================= Meus sites (lista do GitHub) =================
+const fmtTam = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+
+function abrirMeusSites(){
+  $('#modalSites').hidden = false;
+  if (!ghToken()) { pedirToken(); }
+  else carregarLista();
+}
+function pedirToken(){
+  const box = $('#sitesChaveBox');
+  if (box) {
+    box.hidden = false;
+    const inp = $('#sitesChave');
+    const lab = box.querySelector('.sub'); if (lab) lab.textContent = 'Token do GitHub';
+    if (inp) { inp.placeholder = 'Cole seu token do GitHub'; inp.value = ghToken(); setTimeout(() => inp.focus(), 50); }
+  }
+  $('#sitesLista').innerHTML = '';
+}
+async function carregarLista(){
+  $('#sitesChaveBox').hidden = true;
+  $('#sitesLista').innerHTML = '<p class="sites-vazio">Carregando sites...</p>';
+  if (!ghToken()) { pedirToken(); return; }
+  try {
+    const r = await ghReq('GET', 'contents/' + SITE_DIR + '?ref=main');
+    if (r.status === 404) {
+      $('#sitesLista').innerHTML = '<div class="sites-vazio">Nenhum site publicado ainda.<br>Clique em <b>Novo site</b> para começar.</div>';
+      return;
+    }
+    if (r.status === 401 || r.status === 403) { toast('Token inválido ou sem permissão.'); pedirToken(); return; }
+    if (!r.ok) throw new Error('gh ' + r.status);
+    const arr = await r.json();
+    const dirs = (Array.isArray(arr) ? arr : []).filter(x => x.type === 'dir');
+    if (!dirs.length) {
+      $('#sitesLista').innerHTML = '<div class="sites-vazio">Nenhum site publicado ainda.<br>Clique em <b>Novo site</b> para começar.</div>';
+      return;
+    }
+    const atual = lerLocal('zek-ultimo-nome');
+    $('#sitesLista').innerHTML = dirs.map(s => {
+      const url = `${GH_PAGES}/${SITE_DIR}/${s.name}/`;
+      return `<div class="site-item">
+        <div class="site-ic">${esc(s.name.slice(0, 2))}</div>
+        <div class="site-info">
+          <b>${esc(s.name)}${s.name === atual && S.doc ? ' <small style="color:#c2410c">· editando agora</small>' : ''}</b>
+          <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>
+        </div>
+        <div class="site-acoes">
+          <button class="pri" data-site-editar="${esc(s.name)}">Editar</button>
+          <a class="sec" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>
+          <button class="icone perigo" data-site-excluir="${esc(s.name)}" title="Excluir site">${ic('lixo')}</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    $('#sitesLista').innerHTML = '<p class="sites-vazio">Não foi possível carregar os sites. Verifique o token e a internet.</p>';
+  }
+}
+
+async function editarPublicado(nome){
+  if (S.doc && S.hist.length > 1 && lerLocal('zek-ultimo-nome') !== nome &&
+      !confirm(`Abrir "${nome}" para editar?\n\nO site que está aberto agora será substituído. Se ainda não publicou as mudanças dele, publique antes.`)) return;
+  try {
+    const f = await ghArquivo(`${SITE_DIR}/${nome}/index.html`);
+    if (!f) { toast('Esse site não foi encontrado.'); return; }
+    const html = b64dec(f.content);
+    S.base = '';
+    fecharModais();
+    await carregar(html, { novo: true, silencioso: true });
+    gravarLocal('zek-ultimo-nome', nome);
+    toast(`Editando "${nome}". Quando terminar, clique em Publicar site para atualizar.`);
+  } catch { toast('Não foi possível abrir o site. Tente de novo.'); }
+}
+
+async function excluirPublicado(nome){
+  if (!confirm(`Excluir o site "${nome}"?\n\nO endereço ${GH_PAGES.replace(/^https?:\/\//, '')}/${SITE_DIR}/${nome} deixa de funcionar. Isso não pode ser desfeito.`)) return;
+  try {
+    const caminho = `${SITE_DIR}/${nome}/index.html`;
+    const f = await ghArquivo(caminho);
+    if (!f) { toast('Site não encontrado.'); carregarLista(); return; }
+    const r = await ghReq('DELETE', 'contents/' + caminho, { message: `Exclui ${nome}`, sha: f.sha, branch: 'main' });
+    if (!r.ok) throw new Error('gh ' + r.status);
+    if (lerLocal('zek-ultimo-nome') === nome) gravarLocal('zek-ultimo-nome', '');
+    toast(`Site "${nome}" excluído.`);
+    carregarLista();
+  } catch { toast('Não foi possível excluir. Tente de novo.'); }
+}
+
+function novoSite(){
+  gravarLocal('zek-ultimo-nome', '');
+  fecharModais();
+  abrirImportar();
+}
+
+$('#btnMeusSites').addEventListener('click', abrirMeusSites);
+// "Trocar chave" vira "Trocar token"
+(function(){ const b = $('#sitesTrocarChave'); if (b){ b.textContent = 'Trocar token'; b.hidden = false; b.addEventListener('click', pedirToken); } })();
+$('#sitesNovo').addEventListener('click', novoSite);
+(function(){
+  const btn = $('#sitesEntrar');
+  if (btn) btn.addEventListener('click', () => {
+    const v = ($('#sitesChave').value || '').trim();
+    if (!v) { toast('Cole o token.'); return; }
+    gravarLocal('zek-gh-token', v); carregarLista();
+  });
+  const inp = $('#sitesChave');
+  if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') $('#sitesEntrar').click(); });
+})();
+$('#sitesLista').addEventListener('click', e => {
+  const ed = e.target.closest('[data-site-editar]'); if (ed) { editarPublicado(ed.dataset.siteEditar); return; }
+  const ex = e.target.closest('[data-site-excluir]'); if (ex) excluirPublicado(ex.dataset.siteExcluir);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('#btnCarregar, [data-acao="exemplo"]')) gravarLocal('zek-ultimo-nome', '');
+}, true);
+
+// ================= Download direto (sem abrir outra página) =================
+const ZEK_LIB_JS = `(function(){
+  var PROXY = 'https://rtrigmekfyfvtwemtsyg.supabase.co/functions/v1/baixar';
+  var est = document.createElement('style');
+  est.textContent = '.ez-baixando{opacity:.6!important;cursor:progress!important;pointer-events:none!important}';
+  (document.head || document.documentElement).appendChild(est);
+  function fechar(){ var o = document.querySelector('.ez-lb'); if (o) o.remove(); }
+  document.addEventListener('click', function(e){
+    var i = e.target.closest && e.target.closest('img[data-zoom="clique"]');
+    if (!i || i.closest('a')) return;
+    e.preventDefault();
+    var o = document.createElement('div'); o.className = 'ez-lb';
+    var g = document.createElement('img'); g.src = i.currentSrc || i.src; g.alt = i.alt || '';
+    o.appendChild(g); o.addEventListener('click', fechar); document.body.appendChild(o);
+  });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') fechar(); });
+  function ajustar(u){
+    var m = u.match(/drive\\.google\\.com\\/(?:file\\/d\\/|open\\?id=|uc\\?(?:[^#]*&)?id=)([\\w-]+)/);
+    if (m) return 'https://drive.google.com/uc?export=download&id=' + m[1];
+    if (/dropbox\\.com\\//.test(u)) return u.replace(/([?&])(dl|raw)=[^&#]*/, '$1dl=1') + (/[?&](dl|raw)=/.test(u) ? '' : (u.indexOf('?') > -1 ? '&' : '?') + 'dl=1');
+    return u;
+  }
+  function ehArquivo(u){
+    return /dropbox\\.com\\/.*[?&](dl=1|raw=1)/i.test(u) || /drive\\.google\\.com\\/(uc\\?|file\\/d\\/)/i.test(u) ||
+      /\\.(pdf|zip|rar|7z|docx?|xlsx?|pptx?|csv|txt|mp3|mp4|mov|apk|exe|dmg)([?#]|$)/i.test(u);
+  }
+  function nomeDe(u){ try { return decodeURIComponent(new URL(u, location.href).pathname.split('/').pop()) || ''; } catch (x) { return ''; } }
+  function nomeCab(cd){
+    if (!cd) return '';
+    var m = cd.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i);
+    if (m) { try { return decodeURIComponent(m[1]); } catch (x) {} }
+    m = cd.match(/filename\\s*=\\s*"?([^";]+)"?/i);
+    return m ? m[1] : '';
+  }
+  function clicar(href, nome){
+    var a = document.createElement('a'); a.href = href; a.download = nome || ''; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function baixarDireto(url, nome, el){
+    var abs; try { abs = new URL(url, location.href); } catch (x) { return; }
+    if (/^(data|blob):/.test(url)) { clicar(url, nome); return; }
+    var u = ajustar(abs.href);
+    if (el) el.classList.add('ez-baixando');
+    var fim = function(){ if (el) el.classList.remove('ez-baixando'); };
+    var pegar = function(link, viaProxy){
+      return fetch(link, viaProxy ? {} : { mode: 'cors' }).then(function(r){
+        if (!r.ok) throw r.status;
+        var n = nome || nomeCab(r.headers.get('content-disposition')) || nomeDe(u) || 'arquivo';
+        return r.blob().then(function(b){ return { b: b, n: n }; });
+      });
+    };
+    var proxy = PROXY + '?url=' + encodeURIComponent(u) + (nome ? '&nome=' + encodeURIComponent(nome) : '');
+    var tentativa = (/drive\\.google\\.com|dropbox\\.com/.test(u) || abs.origin === location.origin) ? pegar(proxy, true) : pegar(u, false).catch(function(){ return pegar(proxy, true); });
+    tentativa.then(function(x){
+      var obj = URL.createObjectURL(x.b); clicar(obj, x.n);
+      setTimeout(function(){ URL.revokeObjectURL(obj); }, 15000); fim();
+    }).catch(function(){ fim(); alert('Não foi possível baixar o arquivo agora. Confira se o link está público e tente de novo.'); });
+  }
+  window.zekBaixarDireto = baixarDireto;
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-link]');
+    if (b && b.tagName !== 'A') {
+      var h = b.getAttribute('data-link'); if (!h) return;
+      e.preventDefault();
+      if (b.hasAttribute('data-baixar') || ehArquivo(h)) { baixarDireto(h, b.getAttribute('data-baixar') || '', b); return; }
+      var a = document.createElement('a'); a.href = h;
+      if (b.getAttribute('data-nova-aba') === '1') { a.target = '_blank'; a.rel = 'noopener'; }
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    var l = e.target.closest && e.target.closest('a[href]');
+    if (!l || e.defaultPrevented) return;
+    var href = l.getAttribute('href') || '';
+    if (/^(data|blob):/.test(href) || !(l.hasAttribute('download') || /dropbox\\.com\\/.*[?&](dl|raw)=1/i.test(href))) return;
+    try { if (new URL(href, location.href).origin === location.origin && l.hasAttribute('download')) return; } catch (x) { return; }
+    e.preventDefault();
+    baixarDireto(href, l.getAttribute('download') || '', l);
+  });
+})();`;
+
+let _zekLibNoEditor = false;
+function testarDownload(url, nome){
+  if (!url) { toast('Coloque o link ou escolha o arquivo primeiro.'); return; }
+  if (!_zekLibNoEditor) { (new Function(ZEK_LIB_JS))(); _zekLibNoEditor = true; }
+  toast('Baixando...');
+  window.zekBaixarDireto(url, nome || '');
+}
+
+garantirRecursos = function(){
+  const d = S.doc;
+  if (!d.getElementById('ez-recursos')) {
+    const st = d.createElement('style'); st.id = 'ez-recursos'; st.textContent = LIB_CSS; d.head.prepend(st);
+  }
+  let sc = d.getElementById('ez-recursos-js');
+  if (!sc) {
+    sc = d.createElement('script'); sc.id = 'ez-recursos-js';
+    sc.setAttribute('data-ed-type', '__nenhum__'); sc.setAttribute('type', 'text/x-desligado');
+    d.body.appendChild(sc);
+  }
+  sc.textContent = ZEK_LIB_JS;
+};
+const _ligarEventosZek = ligarEventos;
+ligarEventos = function(){
+  _ligarEventosZek();
+  const sc = S.doc.getElementById('ez-recursos-js');
+  if (sc && sc.textContent !== ZEK_LIB_JS) sc.textContent = ZEK_LIB_JS;
+};
+
+// ---- Inspetor: botão com duas opções (link de download / arquivo) ----
+const _renderInspetorZek = renderInspetor;
+renderInspetor = function(){
+  _renderInspetorZek();
+  const el = S.sel;
+  if (!el || insp.hidden) return;
+
+  const velho = insp.querySelector('[data-botao-acao]');
+  if (velho && item(el).tipos.includes('botao')) {
+    garantirRecursos();
+    if (!el.hasAttribute('data-baixar')) el.setAttribute('data-baixar', el.getAttribute('data-baixar') || '');
+    if (!el.hasAttribute('data-link')) el.setAttribute('data-link', '');
+    const atual = el.getAttribute('data-link') || '';
+    const ehArq = atual.startsWith('data:');
+    const temArq = ehArq && atual.length > 5;
+    const fonte = ehArq ? 'arquivo' : 'link';
+    const extra = fonte === 'arquivo'
+      ? `<button class="pri largo" data-acao="anexar">${ic('clipe')}${temArq ? 'Trocar arquivo' : 'Escolher arquivo do computador'}</button>${temArq ? `<p class="dica-p">Arquivo: <b>${esc(nomeArquivo(el))}</b></p>` : ''}`
+      : `<input data-i="botaoLink" value="${!ehArq ? esc(atual) : ''}" placeholder="Cole o link do arquivo (Dropbox, Drive, PDF...)">`;
+    velho.closest('.grupo').innerHTML =
+      `<label>O botão baixa um arquivo</label>`
+      + `<div class="seg pequeno">${[['link', 'Link de download'], ['arquivo', 'Arquivo do computador']].map(([v, n]) => `<button data-botao-fonte="${v}" class="${fonte === v ? 'on' : ''}">${n}</button>`).join('')}</div>`
+      + extra
+      + `<p class="dica-p">Ao clicar, o arquivo baixa na própria página, sem abrir outra aba.</p>`
+      + `<button class="sec largo" data-zek-testar>Testar download</button>`;
+  }
+
+  if (el.tagName === 'A' && el.hasAttribute('href')) {
+    const blank = insp.querySelector('[data-i="blank"]');
+    if (blank) blank.closest('label').insertAdjacentHTML('afterend',
+      `<label class="check"><input type="checkbox" data-i="baixarDireto" ${el.hasAttribute('download') ? 'checked' : ''}> Baixar direto ao clicar (sem abrir outra página)</label>` +
+      (el.hasAttribute('download') ? '<button class="sec largo" data-zek-testar>Testar download</button>' : ''));
+  }
+};
+
+insp.addEventListener('click', e => {
+  const ba = e.target.closest('[data-botao-fonte]');
+  if (!ba || !S.sel) return;
+  const v = ba.dataset.botaoFonte, el = S.sel;
+  garantirRecursos();
+  el.removeAttribute('data-nova-aba');
+  el.setAttribute('data-baixar', el.getAttribute('data-baixar') || '');
+  const atual = el.getAttribute('data-link') || '';
+  if (v === 'arquivo' && !atual.startsWith('data:')) el.setAttribute('data-link', '');
+  if (v === 'link' && atual.startsWith('data:')) { el.setAttribute('data-link', ''); el.setAttribute('data-baixar', ''); }
+  registrar({ render: false }); renderInspetor();
+  if (v === 'arquivo') { S.alvo = { el }; $('#inputArquivo').click(); }
+});
+insp.addEventListener('input', e => {
+  if (e.target.dataset.i === 'botaoLink' && S.sel && item(S.sel).tipos.includes('botao')) {
+    garantirRecursos();
+    if (!S.sel.hasAttribute('data-baixar')) S.sel.setAttribute('data-baixar', '');
+  }
+});
+insp.addEventListener('change', e => {
+  const el = S.sel; if (!el) return;
+  if (e.target.dataset.i === 'baixarDireto') {
+    if (e.target.checked) {
+      const h = el.getAttribute('href') || '';
+      let nome = el.getAttribute('download') || '';
+      if (!nome && !/^data:/.test(h)) { try { nome = decodeURIComponent(new URL(h, 'https://x/').pathname.split('/').pop()); } catch {} }
+      el.setAttribute('download', /\.\w{2,5}$/.test(nome) ? nome : '');
+      el.removeAttribute('target');
+      garantirRecursos();
+    } else el.removeAttribute('download');
+    instrumentar(); registrar(); renderInspetor();
+    toast(e.target.checked ? 'Esse link agora baixa o arquivo direto.' : 'Esse link volta a abrir normalmente.');
+  }
+  if (e.target.dataset.i === 'botaoLink' && el.hasAttribute('data-baixar') && !/\.\w{2,5}$/.test(el.getAttribute('data-baixar') || '')) {
+    el.setAttribute('data-baixar', ''); registrar({ render: false });
+  }
+});
+insp.addEventListener('click', e => {
+  if (!e.target.closest('[data-zek-testar]') || !S.sel) return;
+  const el = S.sel;
+  if (el.tagName === 'A') testarDownload(el.getAttribute('href'), el.getAttribute('download'));
+  else testarDownload(el.getAttribute('data-link'), el.getAttribute('data-baixar'));
+});
+
+</script>
+</body>
+</html>
