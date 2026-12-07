@@ -1415,48 +1415,20 @@ const virarNome = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const lerLocal = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
-const ghToken = () => lerLocal('zek-gh-token');
-function b64enc(str){ return btoa(unescape(encodeURIComponent(str))); }
-function b64dec(b){ return decodeURIComponent(escape(atob(String(b || '').replace(/\s+/g, '')))); }
-
-async function ghReq(method, caminho, corpo){
-  return fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/${caminho}`, {
-    method,
-    headers: {
-      Authorization: 'Bearer ' + ghToken(),
-      Accept: 'application/vnd.github+json',
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(corpo ? { 'Content-Type': 'application/json' } : {})
-    },
-    body: corpo ? JSON.stringify(corpo) : undefined
-  });
-}
-async function ghArquivo(caminho){
-  const r = await ghReq('GET', 'contents/' + caminho + '?ref=main');
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error('gh ' + r.status);
-  return r.json();
+const GH_FN = 'https://rtrigmekfyfvtwemtsyg.supabase.co/functions/v1/gh';
+async function ghFn(corpo){
+  const r = await fetch(GH_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  let dados = null; try { dados = await r.json(); } catch {}
+  return { ok: r.ok, status: r.status, dados };
 }
 
 // ================= Barra de endereço do modal =================
 $('#pubHost').textContent = GH_PAGES.replace(/^https?:\/\//, '') + '/' + SITE_DIR + '/';
 
-// Transforma o campo "Chave de publicação" em "Token do GitHub"
-(function(){
-  const inp = $('#pubChave');
-  if (inp){
-    inp.placeholder = 'Cole seu token do GitHub (ghp_...)';
-    const lab = inp.previousElementSibling;
-    if (lab && lab.classList.contains('sub')) lab.textContent = 'Token do GitHub';
-    const dica = inp.nextElementSibling;
-    if (dica && dica.classList.contains('dica-p')) dica.textContent = 'O token fica lembrado só neste navegador.';
-  }
-})();
-
 function abrirPublicar(){
   if (!S.doc) { toast('Importe um HTML primeiro.'); return; }
   $('#pubNome').value = lerLocal('zek-ultimo-nome') || virarNome(S.doc.title) || 'meu-site';
-  $('#pubChave').value = ghToken();
+  $('#pubChave').value = lerLocal('zek-chave');
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
   setTimeout(() => ($('#pubChave').value ? $('#pubNome') : $('#pubChave')).focus(), 50);
@@ -1471,39 +1443,33 @@ function htmlParaPublicar(){
 async function publicar(){
   const nome = virarNome($('#pubNome').value);
   $('#pubNome').value = nome;
-  const token = $('#pubChave').value.trim();
+  const chave = $('#pubChave').value.trim();
   if (!NOME_SITE_VALIDO.test(nome)) { toast('Nome inválido: use de 3 a 50 letras minúsculas, números ou hífen.'); $('#pubNome').focus(); return; }
-  if (!token) { toast('Cole o token do GitHub.'); $('#pubChave').focus(); return; }
-  gravarLocal('zek-gh-token', token);
+  if (!chave) { toast('Digite a chave de publicação.'); $('#pubChave').focus(); return; }
   const html = htmlParaPublicar();
-  const mb = new Blob([html]).size / 1e6;
-  if (mb > 25) { toast(`O site ficou com ${mb.toFixed(1)} MB e o limite é 25 MB. Use fotos menores.`); return; }
   const btn = $('#pubEnviar'); btn.disabled = true; btn.textContent = 'Publicando...';
   try {
-    const caminho = `${SITE_DIR}/${nome}/index.html`;
-    let sha = null;
-    try { const ex = await ghArquivo(caminho); if (ex) sha = ex.sha; } catch {}
-    const corpo = { message: `Publica ${nome}`, content: b64enc(html), branch: 'main' };
-    if (sha) corpo.sha = sha;
-    const r = await ghReq('PUT', 'contents/' + caminho, corpo);
-    if (!r.ok) {
-      if (r.status === 401 || r.status === 403) toast('Token do GitHub inválido ou sem permissão de escrita.');
-      else if (r.status === 404) toast('Repositório não encontrado. Confira o nome do repositório e o token.');
+    const resp = await ghFn({ acao: 'publicar', nome, html, chave });
+    if (!resp.ok) {
+      const e = (resp.dados && resp.dados.erro) || '';
+      if (/chave_invalida/.test(e)) { toast('Chave de publicação incorreta.'); $('#pubChave').focus(); }
+      else if (/nome_invalido/.test(e)) toast('Nome do site inválido.');
+      else if (/servidor_sem_token/.test(e)) toast('O servidor ainda não foi configurado com o token do GitHub.');
       else toast('Não foi possível publicar agora. Tente de novo.');
       return;
     }
-    gravarLocal('zek-ultimo-nome', nome);
-    const url = `${GH_PAGES}/${SITE_DIR}/${nome}/`;
+    gravarLocal('zek-chave', chave); gravarLocal('zek-ultimo-nome', nome);
+    const url = (resp.dados && resp.dados.url) || (GH_PAGES + '/' + SITE_DIR + '/' + nome + '/');
     $('#pubLink').textContent = url.replace(/^https?:\/\//, ''); $('#pubLink').href = url; $('#pubAbrir').href = url;
     $('#pubForm').hidden = true; $('#pubOk').hidden = false; $('#pubEnviar').hidden = true;
-    const ok = $('#pubOk');
-    if (ok && !ok.querySelector('.zek-espera')) {
-      const p = document.createElement('p'); p.className = 'dica-p zek-espera'; p.style.marginTop = '10px';
-      p.textContent = 'O site fica no ar em até ~1 minuto (o GitHub precisa processar). Se abrir e der 404, aguarde e atualize.';
-      ok.appendChild(p);
+    const ok2 = $('#pubOk');
+    if (ok2 && !ok2.querySelector('.zek-espera')) {
+      const pp = document.createElement('p'); pp.className = 'dica-p zek-espera'; pp.style.marginTop = '10px';
+      pp.textContent = 'O site fica no ar em até ~1 minuto (o GitHub precisa processar). Se abrir e der 404, aguarde e atualize.';
+      ok2.appendChild(pp);
     }
   } catch {
-    toast('Sem conexão com o GitHub. Verifique a internet e tente de novo.');
+    toast('Sem conexão com o servidor. Verifique a internet e tente de novo.');
   } finally {
     btn.disabled = false; btn.textContent = 'Publicar';
   }
@@ -1519,73 +1485,53 @@ $('#pubCopiar').addEventListener('click', async () => {
   catch { toast('Copie o link: ' + $('#pubLink').href); }
 });
 
-// ================= Meus sites (lista do GitHub) =================
-const fmtTam = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
-
+// ================= Meus sites (lista do GitHub, sem senha para ver) =================
 function abrirMeusSites(){
   $('#modalSites').hidden = false;
-  if (!ghToken()) { pedirToken(); }
-  else carregarLista();
-}
-function pedirToken(){
-  const box = $('#sitesChaveBox');
-  if (box) {
-    box.hidden = false;
-    const inp = $('#sitesChave');
-    const lab = box.querySelector('.sub'); if (lab) lab.textContent = 'Token do GitHub';
-    if (inp) { inp.placeholder = 'Cole seu token do GitHub'; inp.value = ghToken(); setTimeout(() => inp.focus(), 50); }
-  }
-  $('#sitesLista').innerHTML = '';
+  const box = $('#sitesChaveBox'); if (box) box.hidden = true;
+  carregarLista();
 }
 async function carregarLista(){
-  $('#sitesChaveBox').hidden = true;
+  const box = $('#sitesChaveBox'); if (box) box.hidden = true;
   $('#sitesLista').innerHTML = '<p class="sites-vazio">Carregando sites...</p>';
-  if (!ghToken()) { pedirToken(); return; }
   try {
-    const r = await ghReq('GET', 'contents/' + SITE_DIR + '?ref=main');
-    if (r.status === 404) {
-      $('#sitesLista').innerHTML = '<div class="sites-vazio">Nenhum site publicado ainda.<br>Clique em <b>Novo site</b> para começar.</div>';
-      return;
-    }
-    if (r.status === 401 || r.status === 403) { toast('Token inválido ou sem permissão.'); pedirToken(); return; }
-    if (!r.ok) throw new Error('gh ' + r.status);
-    const arr = await r.json();
-    const dirs = (Array.isArray(arr) ? arr : []).filter(x => x.type === 'dir');
-    if (!dirs.length) {
+    const resp = await ghFn({ acao: 'listar' });
+    if (!resp.ok) throw new Error('falha');
+    const sites = (resp.dados && resp.dados.sites) || [];
+    if (!sites.length) {
       $('#sitesLista').innerHTML = '<div class="sites-vazio">Nenhum site publicado ainda.<br>Clique em <b>Novo site</b> para começar.</div>';
       return;
     }
     const atual = lerLocal('zek-ultimo-nome');
-    $('#sitesLista').innerHTML = dirs.map(s => {
-      const url = `${GH_PAGES}/${SITE_DIR}/${s.name}/`;
+    $('#sitesLista').innerHTML = sites.map(nome => {
+      const url = `${GH_PAGES}/${SITE_DIR}/${nome}/`;
       return `<div class="site-item">
-        <div class="site-ic">${esc(s.name.slice(0, 2))}</div>
+        <div class="site-ic">${esc(String(nome).slice(0, 2))}</div>
         <div class="site-info">
-          <b>${esc(s.name)}${s.name === atual && S.doc ? ' <small style="color:#c2410c">· editando agora</small>' : ''}</b>
+          <b>${esc(nome)}${nome === atual && S.doc ? ' <small style="color:#c2410c">· editando agora</small>' : ''}</b>
           <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>
         </div>
         <div class="site-acoes">
-          <button class="pri" data-site-editar="${esc(s.name)}">Editar</button>
+          <button class="pri" data-site-editar="${esc(nome)}">Editar</button>
           <a class="sec" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>
-          <button class="icone perigo" data-site-excluir="${esc(s.name)}" title="Excluir site">${ic('lixo')}</button>
+          <button class="icone perigo" data-site-excluir="${esc(nome)}" title="Excluir site">${ic('lixo')}</button>
         </div>
       </div>`;
     }).join('');
   } catch (e) {
-    $('#sitesLista').innerHTML = '<p class="sites-vazio">Não foi possível carregar os sites. Verifique o token e a internet.</p>';
+    $('#sitesLista').innerHTML = '<p class="sites-vazio">Não foi possível carregar os sites. Verifique a internet e tente de novo.</p>';
   }
 }
 
 async function editarPublicado(nome){
   if (S.doc && S.hist.length > 1 && lerLocal('zek-ultimo-nome') !== nome &&
-      !confirm(`Abrir "${nome}" para editar?\n\nO site que está aberto agora será substituído. Se ainda não publicou as mudanças dele, publique antes.`)) return;
+      !confirm(`Abrir "${nome}" para editar?\n\nO site aberto agora será substituído. Se ainda não publicou as mudanças, publique antes.`)) return;
   try {
-    const f = await ghArquivo(`${SITE_DIR}/${nome}/index.html`);
-    if (!f) { toast('Esse site não foi encontrado.'); return; }
-    const html = b64dec(f.content);
+    const resp = await ghFn({ acao: 'ler', nome });
+    if (!resp.ok || !resp.dados || !resp.dados.html) { toast('Esse site não foi encontrado.'); return; }
     S.base = '';
     fecharModais();
-    await carregar(html, { novo: true, silencioso: true });
+    await carregar(resp.dados.html, { novo: true, silencioso: true });
     gravarLocal('zek-ultimo-nome', nome);
     toast(`Editando "${nome}". Quando terminar, clique em Publicar site para atualizar.`);
   } catch { toast('Não foi possível abrir o site. Tente de novo.'); }
@@ -1593,12 +1539,17 @@ async function editarPublicado(nome){
 
 async function excluirPublicado(nome){
   if (!confirm(`Excluir o site "${nome}"?\n\nO endereço ${GH_PAGES.replace(/^https?:\/\//, '')}/${SITE_DIR}/${nome} deixa de funcionar. Isso não pode ser desfeito.`)) return;
+  let chave = lerLocal('zek-chave');
+  if (!chave) { chave = (prompt('Para excluir, digite a chave de publicação:') || '').trim(); if (!chave) return; }
   try {
-    const caminho = `${SITE_DIR}/${nome}/index.html`;
-    const f = await ghArquivo(caminho);
-    if (!f) { toast('Site não encontrado.'); carregarLista(); return; }
-    const r = await ghReq('DELETE', 'contents/' + caminho, { message: `Exclui ${nome}`, sha: f.sha, branch: 'main' });
-    if (!r.ok) throw new Error('gh ' + r.status);
+    const resp = await ghFn({ acao: 'excluir', nome, chave });
+    if (!resp.ok) {
+      const e = (resp.dados && resp.dados.erro) || '';
+      if (/chave_invalida/.test(e)) { gravarLocal('zek-chave', ''); toast('Chave de publicação incorreta.'); }
+      else toast('Não foi possível excluir. Tente de novo.');
+      return;
+    }
+    gravarLocal('zek-chave', chave);
     if (lerLocal('zek-ultimo-nome') === nome) gravarLocal('zek-ultimo-nome', '');
     toast(`Site "${nome}" excluído.`);
     carregarLista();
@@ -1612,19 +1563,8 @@ function novoSite(){
 }
 
 $('#btnMeusSites').addEventListener('click', abrirMeusSites);
-// "Trocar chave" vira "Trocar token"
-(function(){ const b = $('#sitesTrocarChave'); if (b){ b.textContent = 'Trocar token'; b.hidden = false; b.addEventListener('click', pedirToken); } })();
+(function(){ const b = $('#sitesTrocarChave'); if (b) b.hidden = true; })();
 $('#sitesNovo').addEventListener('click', novoSite);
-(function(){
-  const btn = $('#sitesEntrar');
-  if (btn) btn.addEventListener('click', () => {
-    const v = ($('#sitesChave').value || '').trim();
-    if (!v) { toast('Cole o token.'); return; }
-    gravarLocal('zek-gh-token', v); carregarLista();
-  });
-  const inp = $('#sitesChave');
-  if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') $('#sitesEntrar').click(); });
-})();
 $('#sitesLista').addEventListener('click', e => {
   const ed = e.target.closest('[data-site-editar]'); if (ed) { editarPublicado(ed.dataset.siteEditar); return; }
   const ex = e.target.closest('[data-site-excluir]'); if (ex) excluirPublicado(ex.dataset.siteExcluir);
