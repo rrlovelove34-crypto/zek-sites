@@ -1403,27 +1403,29 @@ function recomecar(){
 }
 $('#btnRecomecar').addEventListener('click', recomecar);
 
-// ================= Configuração GitHub =================
-const GH_OWNER = 'rrlovelove34-crypto';
-const GH_REPO  = 'zek-sites';
-const GH_PAGES = 'https://rrlovelove34-crypto.github.io/zek-sites';
-const SITE_DIR = 'sites';
+// ================= Publicar no banco (Supabase) + servir pela Vercel =================
+const ZEK_SUPABASE_URL = 'https://rtrigmekfyfvtwemtsyg.supabase.co';
+const ZEK_SUPABASE_CHAVE = 'sb_publishable_1gmZCw_sTThUZHD4PcAM9Q_GkhcCfpo';
+const ZEK_SITES = 'https://zek-sites.vercel.app';
 const NOME_SITE_VALIDO = /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/;
 
-const virarNome = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const virarNome = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50).replace(/-+$/, '');
 const lerLocal = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const gravarLocal = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
 
-const GH_FN = 'https://rtrigmekfyfvtwemtsyg.supabase.co/functions/v1/gh';
-async function ghFn(corpo){
-  const r = await fetch(GH_FN, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
-  let dados = null; try { dados = await r.json(); } catch {}
-  return { ok: r.ok, status: r.status, dados };
-}
+const rpc = async (fn, corpo) => {
+  const r = await fetch(`${ZEK_SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: ZEK_SUPABASE_CHAVE, 'Content-Type': 'application/json' },
+    body: JSON.stringify(corpo)
+  });
+  const dados = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((dados && dados.message) || ('erro ' + r.status));
+  return dados;
+};
 
-// ================= Barra de endereço do modal =================
-$('#pubHost').textContent = GH_PAGES.replace(/^https?:\/\//, '') + '/' + SITE_DIR + '/';
+$('#pubHost').textContent = ZEK_SITES.replace(/^https?:\/\//, '') + '/';
 
 function abrirPublicar(){
   if (!S.doc) { toast('Importe um HTML primeiro.'); return; }
@@ -1447,29 +1449,21 @@ async function publicar(){
   if (!NOME_SITE_VALIDO.test(nome)) { toast('Nome inválido: use de 3 a 50 letras minúsculas, números ou hífen.'); $('#pubNome').focus(); return; }
   if (!chave) { toast('Digite a chave de publicação.'); $('#pubChave').focus(); return; }
   const html = htmlParaPublicar();
+  const mb = new Blob([html]).size / 1e6;
+  if (mb > 4.3) { toast(`O site ficou com ${mb.toFixed(1)} MB e o limite é 4 MB. Use fotos menores.`); return; }
   const btn = $('#pubEnviar'); btn.disabled = true; btn.textContent = 'Publicando...';
   try {
-    const resp = await ghFn({ acao: 'publicar', nome, html, chave });
-    if (!resp.ok) {
-      const e = (resp.dados && resp.dados.erro) || '';
-      if (/chave_invalida/.test(e)) { toast('Chave de publicação incorreta.'); $('#pubChave').focus(); }
-      else if (/nome_invalido/.test(e)) toast('Nome do site inválido.');
-      else if (/servidor_sem_token/.test(e)) toast('O servidor ainda não foi configurado com o token do GitHub.');
-      else toast('Não foi possível publicar agora. Tente de novo.');
-      return;
-    }
+    await rpc('publicar_site', { p_slug: nome, p_html: html, p_chave: chave });
     gravarLocal('zek-chave', chave); gravarLocal('zek-ultimo-nome', nome);
-    const url = (resp.dados && resp.dados.url) || (GH_PAGES + '/' + SITE_DIR + '/' + nome + '/');
+    const url = `${ZEK_SITES}/${nome}`;
     $('#pubLink').textContent = url.replace(/^https?:\/\//, ''); $('#pubLink').href = url; $('#pubAbrir').href = url;
     $('#pubForm').hidden = true; $('#pubOk').hidden = false; $('#pubEnviar').hidden = true;
-    const ok2 = $('#pubOk');
-    if (ok2 && !ok2.querySelector('.zek-espera')) {
-      const pp = document.createElement('p'); pp.className = 'dica-p zek-espera'; pp.style.marginTop = '10px';
-      pp.textContent = 'O site fica no ar em até ~1 minuto (o GitHub precisa processar). Se abrir e der 404, aguarde e atualize.';
-      ok2.appendChild(pp);
-    }
-  } catch {
-    toast('Sem conexão com o servidor. Verifique a internet e tente de novo.');
+  } catch (e) {
+    const m = (e && e.message) || '';
+    if (/chave_invalida/.test(m)) { toast('Chave de publicação incorreta.'); $('#pubChave').focus(); }
+    else if (/nome_invalido/.test(m)) toast('Nome do site inválido.');
+    else if (/site_grande_demais/.test(m)) toast('O site está grande demais. Use fotos menores.');
+    else toast('Não foi possível publicar agora. Tente de novo.');
   } finally {
     btn.disabled = false; btn.textContent = 'Publicar';
   }
@@ -1485,7 +1479,10 @@ $('#pubCopiar').addEventListener('click', async () => {
   catch { toast('Copie o link: ' + $('#pubLink').href); }
 });
 
-// ================= Meus sites (lista do GitHub, sem senha para ver) =================
+// ================= Meus sites (lista do banco, sem senha para ver) =================
+const fmtData = d => new Date(d).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtTam = b => b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' KB';
+
 function abrirMeusSites(){
   $('#modalSites').hidden = false;
   const box = $('#sitesChaveBox'); if (box) box.hidden = true;
@@ -1495,26 +1492,25 @@ async function carregarLista(){
   const box = $('#sitesChaveBox'); if (box) box.hidden = true;
   $('#sitesLista').innerHTML = '<p class="sites-vazio">Carregando sites...</p>';
   try {
-    const resp = await ghFn({ acao: 'listar' });
-    if (!resp.ok) throw new Error('falha');
-    const sites = (resp.dados && resp.dados.sites) || [];
+    const sites = await rpc('listar_sites', {});
     if (!sites.length) {
       $('#sitesLista').innerHTML = '<div class="sites-vazio">Nenhum site publicado ainda.<br>Clique em <b>Novo site</b> para começar.</div>';
       return;
     }
     const atual = lerLocal('zek-ultimo-nome');
-    $('#sitesLista').innerHTML = sites.map(nome => {
-      const url = `${GH_PAGES}/${SITE_DIR}/${nome}/`;
+    $('#sitesLista').innerHTML = sites.map(s => {
+      const url = `${ZEK_SITES}/${s.slug}`;
       return `<div class="site-item">
-        <div class="site-ic">${esc(String(nome).slice(0, 2))}</div>
+        <div class="site-ic">${esc(s.slug.slice(0, 2))}</div>
         <div class="site-info">
-          <b>${esc(nome)}${nome === atual && S.doc ? ' <small style="color:#c2410c">· editando agora</small>' : ''}</b>
+          <b>${esc(s.slug)}${s.slug === atual && S.doc ? ' <small style="color:#c2410c">· editando agora</small>' : ''}</b>
           <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url.replace(/^https?:\/\//, ''))}</a>
+          <small>Atualizado em ${fmtData(s.atualizado_em)} · ${fmtTam(s.tamanho)}</small>
         </div>
         <div class="site-acoes">
-          <button class="pri" data-site-editar="${esc(nome)}">Editar</button>
+          <button class="pri" data-site-editar="${esc(s.slug)}">Editar</button>
           <a class="sec" href="${esc(url)}" target="_blank" rel="noopener">Abrir</a>
-          <button class="icone perigo" data-site-excluir="${esc(nome)}" title="Excluir site">${ic('lixo')}</button>
+          <button class="icone perigo" data-site-excluir="${esc(s.slug)}" title="Excluir site">${ic('lixo')}</button>
         </div>
       </div>`;
     }).join('');
@@ -1527,33 +1523,30 @@ async function editarPublicado(nome){
   if (S.doc && S.hist.length > 1 && lerLocal('zek-ultimo-nome') !== nome &&
       !confirm(`Abrir "${nome}" para editar?\n\nO site aberto agora será substituído. Se ainda não publicou as mudanças, publique antes.`)) return;
   try {
-    const resp = await ghFn({ acao: 'ler', nome });
-    if (!resp.ok || !resp.dados || !resp.dados.html) { toast('Esse site não foi encontrado.'); return; }
+    const html = await rpc('ler_site', { p_slug: nome });
+    if (!html) { toast('Esse site não foi encontrado.'); return; }
     S.base = '';
     fecharModais();
-    await carregar(resp.dados.html, { novo: true, silencioso: true });
+    await carregar(html, { novo: true, silencioso: true });
     gravarLocal('zek-ultimo-nome', nome);
     toast(`Editando "${nome}". Quando terminar, clique em Publicar site para atualizar.`);
   } catch { toast('Não foi possível abrir o site. Tente de novo.'); }
 }
 
 async function excluirPublicado(nome){
-  if (!confirm(`Excluir o site "${nome}"?\n\nO endereço ${GH_PAGES.replace(/^https?:\/\//, '')}/${SITE_DIR}/${nome} deixa de funcionar. Isso não pode ser desfeito.`)) return;
+  if (!confirm(`Excluir o site "${nome}"?\n\nO endereço ${ZEK_SITES.replace(/^https?:\/\//, '')}/${nome} deixa de funcionar. Isso não pode ser desfeito.`)) return;
   let chave = lerLocal('zek-chave');
   if (!chave) { chave = (prompt('Para excluir, digite a chave de publicação:') || '').trim(); if (!chave) return; }
   try {
-    const resp = await ghFn({ acao: 'excluir', nome, chave });
-    if (!resp.ok) {
-      const e = (resp.dados && resp.dados.erro) || '';
-      if (/chave_invalida/.test(e)) { gravarLocal('zek-chave', ''); toast('Chave de publicação incorreta.'); }
-      else toast('Não foi possível excluir. Tente de novo.');
-      return;
-    }
+    await rpc('excluir_site', { p_slug: nome, p_chave: chave });
     gravarLocal('zek-chave', chave);
     if (lerLocal('zek-ultimo-nome') === nome) gravarLocal('zek-ultimo-nome', '');
     toast(`Site "${nome}" excluído.`);
     carregarLista();
-  } catch { toast('Não foi possível excluir. Tente de novo.'); }
+  } catch (e) {
+    if (/chave_invalida/.test(e.message)) { gravarLocal('zek-chave', ''); toast('Chave de publicação incorreta.'); }
+    else toast('Não foi possível excluir. Tente de novo.');
+  }
 }
 
 function novoSite(){
