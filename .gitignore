@@ -1,0 +1,19 @@
+# ===== Nunca enviar segredos para o repositorio publico =====
+# Tudo dentro de private/ fica so no seu computador (nunca vai pro GitHub)
+private/*
+!private/LEIA-ME.txt
+
+# Arquivos sensiveis comuns
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*_token*
+*token.txt
+*secret*
+*segredo*
+*credential*
+*credencial*
+service-account*.json

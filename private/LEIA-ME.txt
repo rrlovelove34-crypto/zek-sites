@@ -1,0 +1,12 @@
+PASTA PRIVADA — arquivos sensiveis
+==================================
+
+Coloque AQUI qualquer arquivo importante/sensivel:
+- anotacoes de chaves, senhas, tokens
+- credenciais, arquivos .env, chaves de API
+
+Esta pasta esta no .gitignore: o conteudo dela NUNCA e enviado para o
+GitHub (repositorio publico). Fica somente no seu computador.
+
+REGRA DE OURO: este repositorio e PUBLICO (GitHub Pages). Nunca coloque
+segredos em nenhum outro lugar do projeto alem desta pasta private/.
