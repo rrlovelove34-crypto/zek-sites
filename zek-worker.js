@@ -77,11 +77,9 @@ export default {
     tags += '<meta name="twitter:description" content="' + esc(descricao) + '">';
     if (imgUrl) {
       tags += '<meta property="og:image" content="' + esc(imgUrl) + '">';
-      tags += '<meta name="twitter:card" content="summary_large_image">';
       tags += '<meta name="twitter:image" content="' + esc(imgUrl) + '">';
-    } else {
-      tags += '<meta name="twitter:card" content="summary">';
     }
+    tags += '<meta name="twitter:card" content="summary">';
 
     var low = html.toLowerCase(), hi = low.indexOf('<head');
     if (hi >= 0) { var he = html.indexOf('>', hi); if (he >= 0) html = html.slice(0, he + 1) + tags + html.slice(he + 1); }
