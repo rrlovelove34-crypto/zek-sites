@@ -365,11 +365,18 @@
           </div>
           <div id="pubCropBox" hidden style="margin:0 0 12px">
             <canvas id="pubCropCanvas" width="220" height="220" style="width:220px;height:220px;max-width:100%;border-radius:14px;background:#111;touch-action:none;cursor:grab;display:block;margin:0 auto 10px"></canvas>
-            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
               <span class="dica-p" style="margin:0">Zoom</span>
               <input type="range" id="pubZoom" min="0" max="100" value="0" style="flex:1">
             </div>
-            <p class="dica-p" style="margin:6px 0 0">A foto preenche tudo, sem borda. Arraste para posicionar e use o zoom para enquadrar.</p>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="dica-p" style="margin:0">Formato:</span>
+              <div class="seg pequeno" id="pubFormatoSeg">
+                <button type="button" data-arred="0" class="on">Quadrada</button>
+                <button type="button" data-arred="1">Redonda</button>
+              </div>
+            </div>
+            <p class="dica-p" style="margin:6px 0 0">A foto preenche tudo. Arraste para posicionar e use o zoom para enquadrar.</p>
           </div>
           <label class="sub" style="margin:0 0 6px;display:block">Como vai aparecer:</label>
           <div class="zek-wa-wrap">
@@ -1479,7 +1486,7 @@ const CROP_OUT = 500;     // tamanho final exportado
 let pubImg = null;        // imagem carregada (upload ou link via proxy)
 let pubImgUrlObj = '';    // objectURL para liberar depois
 let cropScale = 1, cropX = 0, cropY = 0;
-let pubFotoArred = true;  // cantos arredondados
+let pubFotoArred = false; // cantos arredondados (opção Redonda)
 let pubFotoThumb = '';    // dataURL da janela (usado na prévia do cartão)
 let pubFotoManter = false;
 let pubFotoPreviewUrl = '';
@@ -1510,27 +1517,32 @@ function clampPan(){
   cropX = Math.max(-mx, Math.min(mx, cropX));
   cropY = Math.max(-my, Math.min(my, cropY));
 }
-// desenha a foto preenchendo todo o quadrado (sem margem, sem borda, sem cantos gravados)
-function desenharCrop(g, out){
+// desenha a foto preenchendo o quadrado (cover). Redonda: cantos arredondados (transparentes, PNG).
+function desenharCrop(g, out, arred){
   const k = out / CROP_FRAME;
   const iw = pubImg.naturalWidth * cropScale * k, ih = pubImg.naturalHeight * cropScale * k;
   const x = (out - iw) / 2 + cropX * k, y = (out - ih) / 2 + cropY * k;
+  const r = arred ? Math.round(out * 0.16) : 0;
   g.clearRect(0, 0, out, out);
+  g.save();
+  caminhoArredondado(g, 0, 0, out, out, r); g.clip();
   g.drawImage(pubImg, x, y, iw, ih);
+  g.restore();
 }
 function atualizarCrop(){
   if (!pubImg) return;
   clampPan();
   const cv = $('#pubCropCanvas');
-  desenharCrop(cv.getContext('2d'), CROP_FRAME);
-  pubFotoThumb = cv.toDataURL('image/jpeg', 0.9);
+  desenharCrop(cv.getContext('2d'), CROP_FRAME, pubFotoArred);
+  pubFotoThumb = cv.toDataURL(pubFotoArred ? 'image/png' : 'image/jpeg', 0.9);
   atualizarPrevia();
 }
 function gerarFotoFinal(){
   if (!pubImg) return '';
-  const faz = out => { const c = document.createElement('canvas'); c.width = out; c.height = out; desenharCrop(c.getContext('2d'), out); return c.toDataURL('image/jpeg', 0.88); };
+  const faz = out => { const c = document.createElement('canvas'); c.width = out; c.height = out; desenharCrop(c.getContext('2d'), out, pubFotoArred); return pubFotoArred ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88); };
   let d = faz(CROP_OUT);
   if (d.length > 1400000) d = faz(400);
+  if (d.length > 1400000) d = faz(320);
   return d;
 }
 function mostrarCrop(img){
@@ -1599,9 +1611,10 @@ function abrirPublicar(){
   $('#pubDescricao').value = meta.descricao;
   $('#pubImagem').value = /^https?:\/\//i.test(meta.imagem) ? meta.imagem : '';
   limparFonte();
-  pubFotoManter = false; pubFotoPreviewUrl = ''; cropScale = 1; cropX = 0; cropY = 0;
+  pubFotoManter = false; pubFotoPreviewUrl = ''; cropScale = 1; cropX = 0; cropY = 0; pubFotoArred = false;
   $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true; $('#pubCropBox').hidden = true;
   $('#pubZoom').value = 0;
+  [...$('#pubFormatoSeg').children].forEach(x => x.classList.toggle('on', x.dataset.arred === '0'));
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
   atualizarPrevia();
@@ -1674,6 +1687,12 @@ $('#pubFotoInput').addEventListener('change', async e => {
   try { await carregarDeArquivo(f); } catch { toast('Não foi possível ler essa imagem. Tente outra.'); }
 });
 $('#pubZoom').addEventListener('input', () => { if (!pubImg) return; cropScale = escalaDoZoom(+$('#pubZoom').value); atualizarCrop(); });
+$('#pubFormatoSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-arred]'); if (!b) return;
+  pubFotoArred = b.dataset.arred === '1';
+  [...$('#pubFormatoSeg').children].forEach(x => x.classList.toggle('on', x === b));
+  atualizarCrop();
+});
 $('#pubFotoRemover').addEventListener('click', () => {
   $('#pubImagem').value = ''; limparFonte();
   pubFotoManter = false; pubFotoPreviewUrl = '';
