@@ -363,6 +363,13 @@
             <button type="button" class="link-btn" id="pubFotoRemover" hidden style="color:#dc2626">Remover</button>
             <input type="file" id="pubFotoInput" accept="image/*" hidden>
           </div>
+          <div id="pubMolduraBox" hidden style="margin:-4px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="dica-p" style="margin:0">Moldura ao redor:</span>
+            <div class="seg pequeno" id="pubMolduraSeg">
+              <button type="button" data-moldura="1" class="on">Com borda</button>
+              <button type="button" data-moldura="0">Sem borda</button>
+            </div>
+          </div>
           <label class="sub" style="margin:0 0 6px;display:block">Como vai aparecer:</label>
           <div class="zek-wa-wrap">
             <div class="zek-wa-card" id="pubPrev">
@@ -1465,15 +1472,17 @@ const rpc = async (fn, corpo) => {
 
 $('#pubHost').textContent = ZEK_SITES.replace(/^https?:\/\//, '') + '/';
 
-// ---- Foto do cartão: link OU upload recortado em quadrado (padrão, sem borda) ----
+// ---- Foto do cartão: link OU upload recortado em quadrado (padrão) ----
 let pubFotoData = '';        // data URI (quadrada) enviada agora
 let pubFotoManter = false;   // o site já tem foto salva; manter se não mexer
 let pubFotoPreviewUrl = '';  // só para mostrar a foto já publicada na prévia
+let pubFotoFile = null;      // arquivo escolhido, para reprocessar ao trocar a moldura
+let pubFotoMoldura = true;   // desenhar moldura padrão em volta
 
 function imgCartao(){ return pubFotoData || ($('#pubImagem').value || '').trim(); }
 
-// Recorta a imagem no centro, em quadrado, e devolve JPEG (data URI).
-function recortarQuadrado(file, lado){
+// Recorta a imagem em quadrado (JPEG data URI). Com moldura: margem branca uniforme + borda fininha.
+function recortarQuadrado(file, lado, moldura){
   return new Promise((ok, falha) => {
     const fr = new FileReader();
     fr.onerror = () => falha();
@@ -1485,9 +1494,17 @@ function recortarQuadrado(file, lado){
         const c = document.createElement('canvas'); c.width = L; c.height = L;
         const g = c.getContext('2d');
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, L, L);
+        const pad = moldura ? Math.round(L * 0.055) : 0;
+        const area = L - pad * 2;
         const m = Math.min(img.width, img.height);
         const sx = (img.width - m) / 2, sy = (img.height - m) / 2;
-        g.drawImage(img, sx, sy, m, m, 0, 0, L, L);
+        g.drawImage(img, sx, sy, m, m, pad, pad, area, area);
+        if (moldura) {
+          g.strokeStyle = '#e5e7eb';
+          g.lineWidth = Math.max(2, Math.round(L * 0.012));
+          const o = g.lineWidth / 2;
+          g.strokeRect(pad - o, pad - o, area + g.lineWidth, area + g.lineWidth);
+        }
         try { ok(c.toDataURL('image/jpeg', 0.85)); } catch (e) { falha(e); }
       };
       img.src = fr.result;
@@ -1523,8 +1540,9 @@ function abrirPublicar(){
   $('#pubTitulo').value = meta.titulo || (S.doc.title || '').trim();
   $('#pubDescricao').value = meta.descricao;
   $('#pubImagem').value = /^https?:\/\//i.test(meta.imagem) ? meta.imagem : '';
-  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = '';
-  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
+  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = ''; pubFotoFile = null; pubFotoMoldura = true;
+  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true; $('#pubMolduraBox').hidden = true;
+  [...$('#pubMolduraSeg').children].forEach(x => x.classList.toggle('on', x.dataset.moldura === '1'));
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
   atualizarPrevia();
@@ -1578,29 +1596,42 @@ $('#pubImagem').addEventListener('input', () => {
   }
 });
 $('#pubFotoBtn').addEventListener('click', () => $('#pubFotoInput').click());
-$('#pubFotoInput').addEventListener('change', async e => {
+$('#pubFotoInput').addEventListener('change', e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
   if (!/^image\//.test(f.type)) { toast('Escolha um arquivo de imagem.'); return; }
+  pubFotoFile = f;
+  $('#pubMolduraBox').hidden = false;
+  reprocessarFoto();
+});
+async function reprocessarFoto(){
+  if (!pubFotoFile) return;
   $('#pubFotoStatus').style.color = '#6b7280'; $('#pubFotoStatus').textContent = 'Processando foto...';
   try {
-    let data = await recortarQuadrado(f, 600);
-    if (data.length > 1400000) data = await recortarQuadrado(f, 460);
+    let data = await recortarQuadrado(pubFotoFile, 600, pubFotoMoldura);
+    if (data.length > 1400000) data = await recortarQuadrado(pubFotoFile, 460, pubFotoMoldura);
     pubFotoData = data; pubFotoManter = false; pubFotoPreviewUrl = '';
     $('#pubImagem').value = '';
     $('#pubFotoStatus').style.color = '#16a34a';
-    $('#pubFotoStatus').textContent = 'Foto enviada ✓ (recortada em quadrado)';
+    $('#pubFotoStatus').textContent = 'Foto enviada ✓';
     $('#pubFotoRemover').hidden = false;
     atualizarPrevia();
   } catch {
     $('#pubFotoStatus').textContent = '';
     toast('Não foi possível ler essa imagem. Tente outra.');
   }
+}
+$('#pubMolduraSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-moldura]'); if (!b) return;
+  pubFotoMoldura = b.dataset.moldura === '1';
+  [...$('#pubMolduraSeg').children].forEach(x => x.classList.toggle('on', x === b));
+  reprocessarFoto();
 });
 $('#pubFotoRemover').addEventListener('click', () => {
-  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = '';
+  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = ''; pubFotoFile = null;
   $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
+  $('#pubMolduraBox').hidden = true;
   atualizarPrevia();
 });
 
