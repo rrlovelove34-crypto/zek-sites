@@ -338,6 +338,38 @@
         <label class="sub" style="margin:14px 0 6px">Chave de publicação</label>
         <input id="pubChave" type="password" placeholder="Digite a chave de publicação" autocomplete="off">
         <p class="dica-p">A chave fica lembrada neste navegador.</p>
+
+        <style>
+          .zek-wa-sec{margin:16px 0 0;border-top:1px solid var(--linha);padding-top:14px}
+          .zek-wa-sec input,.zek-wa-sec textarea{margin-bottom:8px}
+          .zek-wa-wrap{background:#dce9dd;background-image:radial-gradient(#cfe0d1 1px,transparent 1px);background-size:18px 18px;padding:16px;border-radius:12px;display:flex;justify-content:center}
+          .zek-wa-card{background:#fff;border-radius:8px;overflow:hidden;width:100%;max-width:320px;box-shadow:0 1px 3px rgba(0,0,0,.18);font-family:system-ui,-apple-system,sans-serif;cursor:default}
+          .zek-wa-img{aspect-ratio:1.91/1;background:#eceff1 center/cover no-repeat;display:flex;align-items:center;justify-content:center}
+          .zek-wa-img span{color:#9aa0a6;font-size:11px;letter-spacing:.1em;font-weight:700}
+          .zek-wa-txt{padding:8px 11px 10px}
+          .zek-wa-t{font-size:14px;font-weight:600;color:#111b21;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+          .zek-wa-d{font-size:12.5px;color:#667781;margin-top:3px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+          .zek-wa-u{font-size:11px;color:#8696a0;margin-top:5px}
+        </style>
+        <div class="zek-wa-sec">
+          <label class="sub" style="margin:0 0 4px">Prévia ao enviar no WhatsApp <span style="font-weight:400;color:var(--sub)">(opcional)</span></label>
+          <p class="dica-p" style="margin:0 0 10px">Preencha para o link chegar com foto e descrição, em vez de só o endereço.</p>
+          <input id="pubTitulo" placeholder="Título (ex: Academia Fitness Play)" autocomplete="off" maxlength="90">
+          <textarea id="pubDescricao" rows="2" maxlength="200" placeholder="Descrição curta (ex: Monte seu plano e comece hoje)"></textarea>
+          <input id="pubImagem" placeholder="LINK DA IMAGEM" autocomplete="off" spellcheck="false">
+          <p class="dica-p" style="margin:2px 0 12px">Cole o endereço de uma foto (começa com http). Melhor em formato paisagem.</p>
+          <label class="sub" style="margin:0 0 6px;display:block">Como vai aparecer:</label>
+          <div class="zek-wa-wrap">
+            <div class="zek-wa-card" id="pubPrev">
+              <div class="zek-wa-img" id="pubPrevImg"><span>LINK DA IMAGEM</span></div>
+              <div class="zek-wa-txt">
+                <div class="zek-wa-t" id="pubPrevT">Título do site</div>
+                <div class="zek-wa-d" id="pubPrevD">A descrição aparece aqui.</div>
+                <div class="zek-wa-u" id="pubPrevU">app.golplay.store</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
       <div id="pubOk" class="pub-ok" hidden>
         <div class="pub-ok-ic"><i data-ic="olho"></i></div>
@@ -1407,6 +1439,7 @@ $('#btnRecomecar').addEventListener('click', recomecar);
 const ZEK_SUPABASE_URL = 'https://rtrigmekfyfvtwemtsyg.supabase.co';
 const ZEK_SUPABASE_CHAVE = 'sb_publishable_1gmZCw_sTThUZHD4PcAM9Q_GkhcCfpo';
 const ZEK_SITES = 'https://app.golplay.store';
+const ZEK_DOMINIO = ZEK_SITES.replace(/^https?:\/\//, '');
 const NOME_SITE_VALIDO = /^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/;
 
 const virarNome = t => (t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -1427,14 +1460,56 @@ const rpc = async (fn, corpo) => {
 
 $('#pubHost').textContent = ZEK_SITES.replace(/^https?:\/\//, '') + '/';
 
+function metaDescDoDoc(){
+  try { const m = S.doc.querySelector('meta[name="description"]'); return (m && m.getAttribute('content')) || ''; } catch { return ''; }
+}
 function abrirPublicar(){
   if (!S.doc) { toast('Importe um HTML primeiro.'); return; }
-  $('#pubNome').value = lerLocal('zek-ultimo-nome') || virarNome(S.doc.title) || 'meu-site';
+  const nome = lerLocal('zek-ultimo-nome') || virarNome(S.doc.title) || 'meu-site';
+  $('#pubNome').value = nome;
   $('#pubChave').value = lerLocal('zek-chave');
+  $('#pubTitulo').value = (S.doc.title || '').trim();
+  $('#pubDescricao').value = metaDescDoDoc();
+  $('#pubImagem').value = '';
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
+  atualizarPrevia();
+  carregarCartao(nome);
   setTimeout(() => ($('#pubChave').value ? $('#pubNome') : $('#pubChave')).focus(), 50);
 }
+// Se o site já existe no banco, traz o cartão salvo (título/descrição/foto) para não sobrescrever sem querer.
+async function carregarCartao(nome){
+  if (!NOME_SITE_VALIDO.test(nome)) return;
+  try {
+    const d = await rpc('ler_pagina', { p_slug: nome });
+    if (!d) return;
+    if (d.titulo) $('#pubTitulo').value = d.titulo;
+    if (d.descricao) $('#pubDescricao').value = d.descricao;
+    if (d.imagem) $('#pubImagem').value = d.imagem;
+    atualizarPrevia();
+  } catch {}
+}
+// Prévia ao vivo do cartão do WhatsApp dentro do editor.
+function atualizarPrevia(){
+  const t = ($('#pubTitulo').value || '').trim();
+  const d = ($('#pubDescricao').value || '').trim();
+  const img = ($('#pubImagem').value || '').trim();
+  const nome = virarNome($('#pubNome').value) || 'meu-site';
+  $('#pubPrevT').textContent = t || 'Título do site';
+  $('#pubPrevD').textContent = d || 'A descrição aparece aqui.';
+  $('#pubPrevU').textContent = ZEK_DOMINIO + '/' + nome;
+  const box = $('#pubPrevImg');
+  if (/^https?:\/\//i.test(img)) {
+    box.style.backgroundImage = 'url("' + img.replace(/"/g, '%22') + '")';
+    box.innerHTML = '';
+  } else {
+    box.style.backgroundImage = '';
+    box.innerHTML = '<span>LINK DA IMAGEM</span>';
+  }
+}
+['#pubTitulo', '#pubDescricao', '#pubImagem', '#pubNome'].forEach(sel => {
+  const el = $(sel); if (el) el.addEventListener('input', atualizarPrevia);
+});
 
 function htmlParaPublicar(){
   let html = serializar();
@@ -1448,12 +1523,16 @@ async function publicar(){
   const chave = $('#pubChave').value.trim();
   if (!NOME_SITE_VALIDO.test(nome)) { toast('Nome inválido: use de 3 a 50 letras minúsculas, números ou hífen.'); $('#pubNome').focus(); return; }
   if (!chave) { toast('Digite a chave de publicação.'); $('#pubChave').focus(); return; }
+  const titulo = ($('#pubTitulo').value || '').trim();
+  const descricao = ($('#pubDescricao').value || '').trim();
+  const imagem = ($('#pubImagem').value || '').trim();
+  if (imagem && !/^https?:\/\//i.test(imagem)) { toast('O link da imagem deve começar com http.'); $('#pubImagem').focus(); return; }
   const html = htmlParaPublicar();
   const mb = new Blob([html]).size / 1e6;
   if (mb > 4.3) { toast(`O site ficou com ${mb.toFixed(1)} MB e o limite é 4 MB. Use fotos menores.`); return; }
   const btn = $('#pubEnviar'); btn.disabled = true; btn.textContent = 'Publicando...';
   try {
-    await rpc('publicar_site', { p_slug: nome, p_html: html, p_chave: chave });
+    await rpc('publicar_site', { p_slug: nome, p_html: html, p_chave: chave, p_titulo: titulo, p_descricao: descricao, p_imagem: imagem });
     gravarLocal('zek-chave', chave); gravarLocal('zek-ultimo-nome', nome);
     const url = `${ZEK_SITES}/${nome}`;
     $('#pubLink').textContent = url.replace(/^https?:\/\//, ''); $('#pubLink').href = url; $('#pubAbrir').href = url;
@@ -1462,6 +1541,7 @@ async function publicar(){
     const m = (e && e.message) || '';
     if (/chave_invalida/.test(m)) { toast('Chave de publicação incorreta.'); $('#pubChave').focus(); }
     else if (/nome_invalido/.test(m)) toast('Nome do site inválido.');
+    else if (/imagem_invalida/.test(m)) { toast('Link da imagem inválido. Use um endereço que comece com http.'); $('#pubImagem').focus(); }
     else if (/site_grande_demais/.test(m)) toast('O site está grande demais. Use fotos menores.');
     else toast('Não foi possível publicar agora. Tente de novo.');
   } finally {
