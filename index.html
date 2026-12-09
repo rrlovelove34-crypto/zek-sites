@@ -356,7 +356,13 @@
           <input id="pubTitulo" placeholder="Título (ex: Academia Fitness Play)" autocomplete="off" maxlength="90">
           <textarea id="pubDescricao" rows="2" maxlength="200" placeholder="Descrição curta (ex: Monte seu plano e comece hoje)"></textarea>
           <input id="pubImagem" placeholder="LINK DA IMAGEM" autocomplete="off" spellcheck="false">
-          <p class="dica-p" style="margin:2px 0 12px">Cole o endereço de uma foto (começa com http). Melhor em formato paisagem.</p>
+          <p class="dica-p" style="margin:2px 0 8px">Cole o endereço de uma foto (http) ou envie do computador — ao enviar, a foto é recortada em quadrado automaticamente, para ficar sempre no mesmo padrão, sem borda.</p>
+          <div style="margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <button type="button" class="sec" id="pubFotoBtn">Enviar foto do computador</button>
+            <span id="pubFotoStatus" class="dica-p" style="margin:0;color:#16a34a"></span>
+            <button type="button" class="link-btn" id="pubFotoRemover" hidden style="color:#dc2626">Remover</button>
+            <input type="file" id="pubFotoInput" accept="image/*" hidden>
+          </div>
           <label class="sub" style="margin:0 0 6px;display:block">Como vai aparecer:</label>
           <div class="zek-wa-wrap">
             <div class="zek-wa-card" id="pubPrev">
@@ -1459,6 +1465,37 @@ const rpc = async (fn, corpo) => {
 
 $('#pubHost').textContent = ZEK_SITES.replace(/^https?:\/\//, '') + '/';
 
+// ---- Foto do cartão: link OU upload recortado em quadrado (padrão, sem borda) ----
+let pubFotoData = '';        // data URI (quadrada) enviada agora
+let pubFotoManter = false;   // o site já tem foto salva; manter se não mexer
+let pubFotoPreviewUrl = '';  // só para mostrar a foto já publicada na prévia
+
+function imgCartao(){ return pubFotoData || ($('#pubImagem').value || '').trim(); }
+
+// Recorta a imagem no centro, em quadrado, e devolve JPEG (data URI).
+function recortarQuadrado(file, lado){
+  return new Promise((ok, falha) => {
+    const fr = new FileReader();
+    fr.onerror = () => falha();
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => falha();
+      img.onload = () => {
+        const L = lado || 600;
+        const c = document.createElement('canvas'); c.width = L; c.height = L;
+        const g = c.getContext('2d');
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, L, L);
+        const m = Math.min(img.width, img.height);
+        const sx = (img.width - m) / 2, sy = (img.height - m) / 2;
+        g.drawImage(img, sx, sy, m, m, 0, 0, L, L);
+        try { ok(c.toDataURL('image/jpeg', 0.85)); } catch (e) { falha(e); }
+      };
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
 // Lê título/descrição/imagem já embutidos no HTML (og:, twitter: ou name="description").
 function lerMetaDoc(){
   const r = { titulo: '', descricao: '', imagem: '' };
@@ -1486,6 +1523,8 @@ function abrirPublicar(){
   $('#pubTitulo').value = meta.titulo || (S.doc.title || '').trim();
   $('#pubDescricao').value = meta.descricao;
   $('#pubImagem').value = /^https?:\/\//i.test(meta.imagem) ? meta.imagem : '';
+  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = '';
+  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
   atualizarPrevia();
@@ -1500,7 +1539,13 @@ async function carregarCartao(nome){
     if (!d) return;
     if (d.titulo) $('#pubTitulo').value = d.titulo;
     if (d.descricao) $('#pubDescricao').value = d.descricao;
-    if (d.imagem) $('#pubImagem').value = d.imagem;
+    if (d.imagem) { $('#pubImagem').value = d.imagem; pubFotoManter = false; pubFotoPreviewUrl = ''; }
+    else if (d.tem_imagem) {
+      pubFotoManter = true;
+      pubFotoPreviewUrl = ZEK_SITES + '/' + nome + '/imagem.jpg';
+      $('#pubFotoStatus').textContent = 'Foto já publicada ✓';
+      $('#pubFotoRemover').hidden = false;
+    }
     atualizarPrevia();
   } catch {}
 }
@@ -1508,13 +1553,13 @@ async function carregarCartao(nome){
 function atualizarPrevia(){
   const t = ($('#pubTitulo').value || '').trim();
   const d = ($('#pubDescricao').value || '').trim();
-  const img = ($('#pubImagem').value || '').trim();
+  const img = imgCartao() || pubFotoPreviewUrl;
   const nome = virarNome($('#pubNome').value) || 'meu-site';
   $('#pubPrevT').textContent = t || 'Título do site';
   $('#pubPrevD').textContent = d || 'A descrição aparece aqui.';
   $('#pubPrevU').textContent = ZEK_DOMINIO + '/' + nome;
   const box = $('#pubPrevImg');
-  if (/^https?:\/\//i.test(img)) {
+  if (/^(https?:|data:image\/)/i.test(img)) {
     box.style.backgroundImage = 'url("' + img.replace(/"/g, '%22') + '")';
     box.innerHTML = '';
   } else {
@@ -1524,6 +1569,39 @@ function atualizarPrevia(){
 }
 ['#pubTitulo', '#pubDescricao', '#pubImagem', '#pubNome'].forEach(sel => {
   const el = $(sel); if (el) el.addEventListener('input', atualizarPrevia);
+});
+// Digitar um link cancela a foto enviada do computador.
+$('#pubImagem').addEventListener('input', () => {
+  if (($('#pubImagem').value || '').trim()) {
+    pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = '';
+    $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
+  }
+});
+$('#pubFotoBtn').addEventListener('click', () => $('#pubFotoInput').click());
+$('#pubFotoInput').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!/^image\//.test(f.type)) { toast('Escolha um arquivo de imagem.'); return; }
+  $('#pubFotoStatus').style.color = '#6b7280'; $('#pubFotoStatus').textContent = 'Processando foto...';
+  try {
+    let data = await recortarQuadrado(f, 600);
+    if (data.length > 1400000) data = await recortarQuadrado(f, 460);
+    pubFotoData = data; pubFotoManter = false; pubFotoPreviewUrl = '';
+    $('#pubImagem').value = '';
+    $('#pubFotoStatus').style.color = '#16a34a';
+    $('#pubFotoStatus').textContent = 'Foto enviada ✓ (recortada em quadrado)';
+    $('#pubFotoRemover').hidden = false;
+    atualizarPrevia();
+  } catch {
+    $('#pubFotoStatus').textContent = '';
+    toast('Não foi possível ler essa imagem. Tente outra.');
+  }
+});
+$('#pubFotoRemover').addEventListener('click', () => {
+  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = '';
+  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
+  atualizarPrevia();
 });
 
 function htmlParaPublicar(){
@@ -1540,8 +1618,14 @@ async function publicar(){
   if (!chave) { toast('Digite a chave de publicação.'); $('#pubChave').focus(); return; }
   const titulo = ($('#pubTitulo').value || '').trim();
   const descricao = ($('#pubDescricao').value || '').trim();
-  const imagem = ($('#pubImagem').value || '').trim();
-  if (imagem && !/^https?:\/\//i.test(imagem)) { toast('O link da imagem deve começar com http.'); $('#pubImagem').focus(); return; }
+  const link = ($('#pubImagem').value || '').trim();
+  if (link && !/^https?:\/\//i.test(link)) { toast('O link da imagem deve começar com http.'); $('#pubImagem').focus(); return; }
+  // Define o que enviar: foto enviada (quadrada) > link > manter a atual > limpar
+  let imagem;
+  if (pubFotoData) imagem = pubFotoData;
+  else if (link) imagem = link;
+  else if (pubFotoManter) imagem = null;   // mantém a foto já publicada
+  else imagem = '';                        // sem foto
   const html = htmlParaPublicar();
   const mb = new Blob([html]).size / 1e6;
   if (mb > 4.3) { toast(`O site ficou com ${mb.toFixed(1)} MB e o limite é 4 MB. Use fotos menores.`); return; }
