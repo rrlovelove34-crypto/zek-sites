@@ -355,20 +355,28 @@
           <p class="dica-p" style="margin:0 0 10px">Preencha para o link chegar com foto e descrição, em vez de só o endereço.</p>
           <input id="pubTitulo" placeholder="Título (ex: Academia Fitness Play)" autocomplete="off" maxlength="90">
           <textarea id="pubDescricao" rows="2" maxlength="200" placeholder="Descrição curta (ex: Monte seu plano e comece hoje)"></textarea>
-          <input id="pubImagem" placeholder="LINK DA IMAGEM" autocomplete="off" spellcheck="false">
-          <p class="dica-p" style="margin:2px 0 8px">Cole o endereço de uma foto (http) ou envie do computador — ao enviar, a foto é recortada em quadrado automaticamente, para ficar sempre no mesmo padrão, sem borda.</p>
-          <div style="margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <input id="pubImagem" placeholder="LINK DA IMAGEM (ou envie do computador)" autocomplete="off" spellcheck="false">
+          <p class="dica-p" style="margin:2px 0 8px">Cole um link de foto (http) ou envie do computador. Depois use o <b>zoom</b> e arraste para enquadrar no padrão.</p>
+          <div style="margin:0 0 10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             <button type="button" class="sec" id="pubFotoBtn">Enviar foto do computador</button>
-            <span id="pubFotoStatus" class="dica-p" style="margin:0;color:#16a34a"></span>
+            <span id="pubFotoStatus" class="dica-p" style="margin:0"></span>
             <button type="button" class="link-btn" id="pubFotoRemover" hidden style="color:#dc2626">Remover</button>
             <input type="file" id="pubFotoInput" accept="image/*" hidden>
           </div>
-          <div id="pubMolduraBox" hidden style="margin:-4px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span class="dica-p" style="margin:0">Estilo da foto:</span>
-            <div class="seg pequeno" id="pubMolduraSeg">
-              <button type="button" data-moldura="1" class="on">Foto inteira (arredondada)</button>
-              <button type="button" data-moldura="0">Preencher tudo</button>
+          <div id="pubCropBox" hidden style="margin:0 0 12px">
+            <canvas id="pubCropCanvas" width="220" height="220" style="width:220px;height:220px;max-width:100%;border-radius:10px;background:#f1f2f6;touch-action:none;cursor:grab;display:block;margin:0 auto 10px"></canvas>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+              <span class="dica-p" style="margin:0">Zoom</span>
+              <input type="range" id="pubZoom" min="0" max="100" value="0" style="flex:1">
             </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="dica-p" style="margin:0">Formato:</span>
+              <div class="seg pequeno" id="pubFormatoSeg">
+                <button type="button" data-arred="1" class="on">Arredondado</button>
+                <button type="button" data-arred="0">Quadrado</button>
+              </div>
+            </div>
+            <p class="dica-p" style="margin:6px 0 0">Arraste a foto para posicionar; o zoom aumenta ou diminui.</p>
           </div>
           <label class="sub" style="margin:0 0 6px;display:block">Como vai aparecer:</label>
           <div class="zek-wa-wrap">
@@ -1472,14 +1480,19 @@ const rpc = async (fn, corpo) => {
 
 $('#pubHost').textContent = ZEK_SITES.replace(/^https?:\/\//, '') + '/';
 
-// ---- Foto do cartão: link OU upload recortado em quadrado (padrão) ----
-let pubFotoData = '';        // data URI (quadrada) enviada agora
-let pubFotoManter = false;   // o site já tem foto salva; manter se não mexer
-let pubFotoPreviewUrl = '';  // só para mostrar a foto já publicada na prévia
-let pubFotoFile = null;      // arquivo escolhido, para reprocessar ao trocar a moldura
-let pubFotoMoldura = true;   // desenhar moldura padrão em volta
+// ---- Foto do cartão: janela padrão com zoom + arrastar (link ou upload) ----
+const CROP_FRAME = 220;   // tamanho da janela de enquadramento
+const CROP_OUT = 500;     // tamanho final exportado
+let pubImg = null;        // imagem carregada (upload ou link via proxy)
+let pubImgUrlObj = '';    // objectURL para liberar depois
+let cropScale = 1, cropX = 0, cropY = 0;
+let pubFotoArred = true;  // cantos arredondados
+let pubFotoThumb = '';    // dataURL da janela (usado na prévia do cartão)
+let pubFotoManter = false;
+let pubFotoPreviewUrl = '';
+let _linkTimer = 0;
 
-function imgCartao(){ return pubFotoData || ($('#pubImagem').value || '').trim(); }
+function imgCartao(){ return pubFotoThumb || ($('#pubImagem').value || '').trim(); }
 
 function caminhoArredondado(g, x, y, w, h, r){
   g.beginPath();
@@ -1490,46 +1503,82 @@ function caminhoArredondado(g, x, y, w, h, r){
   g.arcTo(x, y, x + w, y, r);
   g.closePath();
 }
-// Gera a foto do cartão.
-//  estiloIcone = true  -> foto inteira (sem cortar), centralizada em fundo branco, cantos arredondados (PNG)
-//  estiloIcone = false -> foto preenche o quadrado todo (JPEG)
-function recortarQuadrado(file, lado, estiloIcone){
-  return new Promise((ok, falha) => {
-    const fr = new FileReader();
-    fr.onerror = () => falha();
-    fr.onload = () => {
-      const img = new Image();
-      img.onerror = () => falha();
-      img.onload = () => {
-        const L = lado || 500;
-        const c = document.createElement('canvas'); c.width = L; c.height = L;
-        const g = c.getContext('2d');
-        if (estiloIcone) {
-          const r = Math.round(L * 0.14);          // raio dos cantos
-          const pad = Math.round(L * 0.10);         // margem em volta da foto
-          const area = L - pad * 2;
-          const esc = Math.min(area / img.width, area / img.height); // contain: foto inteira
-          const w = img.width * esc, h = img.height * esc;
-          const x = (L - w) / 2, y = (L - h) / 2;
-          g.clearRect(0, 0, L, L);
-          caminhoArredondado(g, 0, 0, L, L, r);
-          g.fillStyle = '#ffffff'; g.fill();        // fundo branco arredondado
-          g.save(); caminhoArredondado(g, 0, 0, L, L, r); g.clip();
-          g.drawImage(img, x, y, w, h);             // foto inteira centralizada
-          g.restore();
-          try { ok(c.toDataURL('image/png')); } catch (e) { falha(e); }
-        } else {
-          g.fillStyle = '#ffffff'; g.fillRect(0, 0, L, L);
-          const m = Math.min(img.width, img.height);
-          const sx = (img.width - m) / 2, sy = (img.height - m) / 2;
-          g.drawImage(img, sx, sy, m, m, 0, 0, L, L); // preenche tudo
-          try { ok(c.toDataURL('image/jpeg', 0.85)); } catch (e) { falha(e); }
-        }
-      };
-      img.src = fr.result;
-    };
-    fr.readAsDataURL(file);
-  });
+function cropLimites(){
+  const fit = Math.min(CROP_FRAME / pubImg.naturalWidth, CROP_FRAME / pubImg.naturalHeight);
+  const cover = Math.max(CROP_FRAME / pubImg.naturalWidth, CROP_FRAME / pubImg.naturalHeight);
+  return { fit, cover };
+}
+function escalaDoZoom(v){ const { fit, cover } = cropLimites(); const min = fit, max = cover * 3; return min + (max - min) * (v / 100); }
+function zoomDaEscala(s){ const { fit, cover } = cropLimites(); const min = fit, max = cover * 3; return Math.max(0, Math.min(100, Math.round((s - min) / (max - min) * 100))); }
+function clampPan(){
+  const iw = pubImg.naturalWidth * cropScale, ih = pubImg.naturalHeight * cropScale;
+  const mx = Math.max(0, (iw - CROP_FRAME) / 2), my = Math.max(0, (ih - CROP_FRAME) / 2);
+  cropX = Math.max(-mx, Math.min(mx, cropX));
+  cropY = Math.max(-my, Math.min(my, cropY));
+}
+function desenharCrop(g, out, arred){
+  const k = out / CROP_FRAME;
+  const iw = pubImg.naturalWidth * cropScale * k, ih = pubImg.naturalHeight * cropScale * k;
+  const x = (out - iw) / 2 + cropX * k, y = (out - ih) / 2 + cropY * k;
+  const r = arred ? Math.round(out * 0.14) : 0;
+  g.clearRect(0, 0, out, out);
+  caminhoArredondado(g, 0, 0, out, out, r); g.fillStyle = '#ffffff'; g.fill();
+  g.save(); caminhoArredondado(g, 0, 0, out, out, r); g.clip();
+  g.drawImage(pubImg, x, y, iw, ih);
+  g.restore();
+}
+function atualizarCrop(){
+  if (!pubImg) return;
+  clampPan();
+  const cv = $('#pubCropCanvas');
+  desenharCrop(cv.getContext('2d'), CROP_FRAME, pubFotoArred);
+  pubFotoThumb = cv.toDataURL('image/png');
+  atualizarPrevia();
+}
+function gerarFotoFinal(){
+  if (!pubImg) return '';
+  const faz = out => { const c = document.createElement('canvas'); c.width = out; c.height = out; desenharCrop(c.getContext('2d'), out, pubFotoArred); return pubFotoArred ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.88); };
+  let d = faz(CROP_OUT);
+  if (d.length > 1400000) d = faz(400);
+  if (d.length > 1400000) d = faz(320);
+  return d;
+}
+function mostrarCrop(img){
+  pubImg = img;
+  cropScale = cropLimites().fit;   // começa mostrando a foto inteira
+  cropX = 0; cropY = 0;
+  $('#pubZoom').value = zoomDaEscala(cropScale);
+  $('#pubCropBox').hidden = false;
+  $('#pubFotoRemover').hidden = false;
+  pubFotoManter = false; pubFotoPreviewUrl = '';
+  atualizarCrop();
+}
+function limparFonte(){ pubImg = null; pubFotoThumb = ''; if (pubImgUrlObj) { URL.revokeObjectURL(pubImgUrlObj); pubImgUrlObj = ''; } }
+async function carregarDeArquivo(file){
+  limparFonte();
+  const img = new Image();
+  const src = URL.createObjectURL(file); pubImgUrlObj = src;
+  await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = src; });
+  mostrarCrop(img);
+}
+async function carregarDeLink(url){
+  $('#pubFotoStatus').style.color = '#6b7280'; $('#pubFotoStatus').textContent = 'Carregando foto do link...';
+  try {
+    const r = await fetch(ZEK_SUPABASE_URL + '/functions/v1/baixar?url=' + encodeURIComponent(url));
+    if (!r.ok) throw 0;
+    const b = await r.blob();
+    if (!/^image\//.test(b.type)) throw 0;
+    limparFonte();
+    const img = new Image();
+    const src = URL.createObjectURL(b); pubImgUrlObj = src;
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = src; });
+    $('#pubFotoStatus').textContent = '';
+    mostrarCrop(img);
+  } catch {
+    // fallback: usa o link direto, sem enquadrar
+    limparFonte(); $('#pubCropBox').hidden = true; $('#pubFotoStatus').textContent = '';
+    atualizarPrevia();
+  }
 }
 
 // Lê título/descrição/imagem já embutidos no HTML (og:, twitter: ou name="description").
@@ -1559,9 +1608,11 @@ function abrirPublicar(){
   $('#pubTitulo').value = meta.titulo || (S.doc.title || '').trim();
   $('#pubDescricao').value = meta.descricao;
   $('#pubImagem').value = /^https?:\/\//i.test(meta.imagem) ? meta.imagem : '';
-  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = ''; pubFotoFile = null; pubFotoMoldura = true;
-  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true; $('#pubMolduraBox').hidden = true;
-  [...$('#pubMolduraSeg').children].forEach(x => x.classList.toggle('on', x.dataset.moldura === '1'));
+  limparFonte();
+  pubFotoManter = false; pubFotoPreviewUrl = ''; pubFotoArred = true; cropScale = 1; cropX = 0; cropY = 0;
+  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true; $('#pubCropBox').hidden = true;
+  $('#pubZoom').value = 0;
+  [...$('#pubFormatoSeg').children].forEach(x => x.classList.toggle('on', x.dataset.arred === '1'));
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
   atualizarPrevia();
@@ -1590,7 +1641,7 @@ async function carregarCartao(nome){
 function atualizarPrevia(){
   const t = ($('#pubTitulo').value || '').trim();
   const d = ($('#pubDescricao').value || '').trim();
-  const img = imgCartao() || pubFotoPreviewUrl;
+  const img = pubImg ? pubFotoThumb : (($('#pubImagem').value || '').trim() || pubFotoPreviewUrl);
   const nome = virarNome($('#pubNome').value) || 'meu-site';
   $('#pubPrevT').textContent = t || 'Título do site';
   $('#pubPrevD').textContent = d || 'A descrição aparece aqui.';
@@ -1604,56 +1655,59 @@ function atualizarPrevia(){
     box.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#9aa0a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L6 21"/></svg>';
   }
 }
-['#pubTitulo', '#pubDescricao', '#pubImagem', '#pubNome'].forEach(sel => {
+['#pubTitulo', '#pubDescricao', '#pubNome'].forEach(sel => {
   const el = $(sel); if (el) el.addEventListener('input', atualizarPrevia);
 });
-// Digitar um link cancela a foto enviada do computador.
+// Link da imagem: carrega para enquadrar (com zoom). Se o proxy falhar, usa o link direto.
 $('#pubImagem').addEventListener('input', () => {
-  if (($('#pubImagem').value || '').trim()) {
-    pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = '';
-    $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
+  limparFonte();
+  $('#pubCropBox').hidden = true;
+  pubFotoManter = false; pubFotoPreviewUrl = '';
+  clearTimeout(_linkTimer);
+  const v = ($('#pubImagem').value || '').trim();
+  atualizarPrevia();
+  if (/^https?:\/\//i.test(v)) {
+    $('#pubFotoRemover').hidden = false;
+    _linkTimer = setTimeout(() => carregarDeLink(v), 650);
+  } else {
+    $('#pubFotoRemover').hidden = true;
+    $('#pubFotoStatus').textContent = '';
   }
 });
 $('#pubFotoBtn').addEventListener('click', () => $('#pubFotoInput').click());
-$('#pubFotoInput').addEventListener('change', e => {
+$('#pubFotoInput').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
   if (!/^image\//.test(f.type)) { toast('Escolha um arquivo de imagem.'); return; }
-  pubFotoFile = f;
-  $('#pubMolduraBox').hidden = false;
-  reprocessarFoto();
+  $('#pubImagem').value = '';
+  $('#pubFotoStatus').textContent = '';
+  try { await carregarDeArquivo(f); } catch { toast('Não foi possível ler essa imagem. Tente outra.'); }
 });
-async function reprocessarFoto(){
-  if (!pubFotoFile) return;
-  $('#pubFotoStatus').style.color = '#6b7280'; $('#pubFotoStatus').textContent = 'Processando foto...';
-  try {
-    const lado = pubFotoMoldura ? 500 : 600;
-    let data = await recortarQuadrado(pubFotoFile, lado, pubFotoMoldura);
-    if (data.length > 1300000) data = await recortarQuadrado(pubFotoFile, Math.round(lado * 0.8), pubFotoMoldura);
-    pubFotoData = data; pubFotoManter = false; pubFotoPreviewUrl = '';
-    $('#pubImagem').value = '';
-    $('#pubFotoStatus').style.color = '#16a34a';
-    $('#pubFotoStatus').textContent = 'Foto enviada ✓';
-    $('#pubFotoRemover').hidden = false;
-    atualizarPrevia();
-  } catch {
-    $('#pubFotoStatus').textContent = '';
-    toast('Não foi possível ler essa imagem. Tente outra.');
-  }
-}
-$('#pubMolduraSeg').addEventListener('click', e => {
-  const b = e.target.closest('[data-moldura]'); if (!b) return;
-  pubFotoMoldura = b.dataset.moldura === '1';
-  [...$('#pubMolduraSeg').children].forEach(x => x.classList.toggle('on', x === b));
-  reprocessarFoto();
+$('#pubZoom').addEventListener('input', () => { if (!pubImg) return; cropScale = escalaDoZoom(+$('#pubZoom').value); atualizarCrop(); });
+$('#pubFormatoSeg').addEventListener('click', e => {
+  const b = e.target.closest('[data-arred]'); if (!b) return;
+  pubFotoArred = b.dataset.arred === '1';
+  [...$('#pubFormatoSeg').children].forEach(x => x.classList.toggle('on', x === b));
+  atualizarCrop();
 });
 $('#pubFotoRemover').addEventListener('click', () => {
-  pubFotoData = ''; pubFotoManter = false; pubFotoPreviewUrl = ''; pubFotoFile = null;
-  $('#pubFotoStatus').textContent = ''; $('#pubFotoRemover').hidden = true;
-  $('#pubMolduraBox').hidden = true;
+  $('#pubImagem').value = ''; limparFonte();
+  pubFotoManter = false; pubFotoPreviewUrl = '';
+  $('#pubCropBox').hidden = true; $('#pubFotoRemover').hidden = true; $('#pubFotoStatus').textContent = '';
   atualizarPrevia();
 });
+// Arrastar a foto dentro do quadro para posicionar.
+(function(){
+  const cv = $('#pubCropCanvas'); if (!cv) return;
+  let arr = false, lx = 0, ly = 0;
+  const pt = e => e.touches ? e.touches[0] : e;
+  const ini = e => { if (!pubImg) return; arr = true; const p = pt(e); lx = p.clientX; ly = p.clientY; cv.style.cursor = 'grabbing'; };
+  const mov = e => { if (!arr || !pubImg) return; const p = pt(e); const rect = cv.getBoundingClientRect(); const esc = CROP_FRAME / rect.width; cropX += (p.clientX - lx) * esc; cropY += (p.clientY - ly) * esc; lx = p.clientX; ly = p.clientY; atualizarCrop(); if (e.cancelable) e.preventDefault(); };
+  const fim = () => { arr = false; cv.style.cursor = 'grab'; };
+  cv.addEventListener('mousedown', ini); window.addEventListener('mousemove', mov); window.addEventListener('mouseup', fim);
+  cv.addEventListener('touchstart', ini, { passive: false }); cv.addEventListener('touchmove', mov, { passive: false }); cv.addEventListener('touchend', fim);
+})();
 
 function htmlParaPublicar(){
   let html = serializar();
@@ -1671,9 +1725,9 @@ async function publicar(){
   const descricao = ($('#pubDescricao').value || '').trim();
   const link = ($('#pubImagem').value || '').trim();
   if (link && !/^https?:\/\//i.test(link)) { toast('O link da imagem deve começar com http.'); $('#pubImagem').focus(); return; }
-  // Define o que enviar: foto enviada (quadrada) > link > manter a atual > limpar
+  // Define o que enviar: foto enquadrada (link ou upload) > link direto > manter a atual > limpar
   let imagem;
-  if (pubFotoData) imagem = pubFotoData;
+  if (pubImg) imagem = gerarFotoFinal();
   else if (link) imagem = link;
   else if (pubFotoManter) imagem = null;   // mantém a foto já publicada
   else imagem = '';                        // sem foto
