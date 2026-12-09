@@ -45,11 +45,12 @@ export default {
     if (parts.length >= 2 && parts[1].toLowerCase().indexOf('imagem') === 0) {
       var img = await rpc('ler_imagem', nome);
       if (!img) return new Response('sem imagem', { status: 404 });
+      var mime = (String(img).match(/^data:([^;,]+)/) || [])[1] || 'image/jpeg';
       var b64 = String(img).replace(/^data:[^,]*,/, '');
       var bin = atob(b64);
       var bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new Response(bytes, { status: 200, headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=600' } });
+      return new Response(bytes, { status: 200, headers: { 'Content-Type': mime, 'Cache-Control': 'public, max-age=600' } });
     }
 
     var d = await rpc('ler_pagina', nome);

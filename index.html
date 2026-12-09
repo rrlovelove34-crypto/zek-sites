@@ -364,10 +364,10 @@
             <input type="file" id="pubFotoInput" accept="image/*" hidden>
           </div>
           <div id="pubMolduraBox" hidden style="margin:-4px 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span class="dica-p" style="margin:0">Moldura ao redor:</span>
+            <span class="dica-p" style="margin:0">Estilo da foto:</span>
             <div class="seg pequeno" id="pubMolduraSeg">
-              <button type="button" data-moldura="1" class="on">Com borda</button>
-              <button type="button" data-moldura="0">Sem borda</button>
+              <button type="button" data-moldura="1" class="on">Foto inteira (arredondada)</button>
+              <button type="button" data-moldura="0">Preencher tudo</button>
             </div>
           </div>
           <label class="sub" style="margin:0 0 6px;display:block">Como vai aparecer:</label>
@@ -1481,8 +1481,19 @@ let pubFotoMoldura = true;   // desenhar moldura padrão em volta
 
 function imgCartao(){ return pubFotoData || ($('#pubImagem').value || '').trim(); }
 
-// Recorta a imagem em quadrado (JPEG data URI). Com moldura: margem branca uniforme + borda fininha.
-function recortarQuadrado(file, lado, moldura){
+function caminhoArredondado(g, x, y, w, h, r){
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+// Gera a foto do cartão.
+//  estiloIcone = true  -> foto inteira (sem cortar), centralizada em fundo branco, cantos arredondados (PNG)
+//  estiloIcone = false -> foto preenche o quadrado todo (JPEG)
+function recortarQuadrado(file, lado, estiloIcone){
   return new Promise((ok, falha) => {
     const fr = new FileReader();
     fr.onerror = () => falha();
@@ -1490,22 +1501,30 @@ function recortarQuadrado(file, lado, moldura){
       const img = new Image();
       img.onerror = () => falha();
       img.onload = () => {
-        const L = lado || 600;
+        const L = lado || 500;
         const c = document.createElement('canvas'); c.width = L; c.height = L;
         const g = c.getContext('2d');
-        g.fillStyle = '#ffffff'; g.fillRect(0, 0, L, L);
-        const pad = moldura ? Math.round(L * 0.055) : 0;
-        const area = L - pad * 2;
-        const m = Math.min(img.width, img.height);
-        const sx = (img.width - m) / 2, sy = (img.height - m) / 2;
-        g.drawImage(img, sx, sy, m, m, pad, pad, area, area);
-        if (moldura) {
-          g.strokeStyle = '#e5e7eb';
-          g.lineWidth = Math.max(2, Math.round(L * 0.012));
-          const o = g.lineWidth / 2;
-          g.strokeRect(pad - o, pad - o, area + g.lineWidth, area + g.lineWidth);
+        if (estiloIcone) {
+          const r = Math.round(L * 0.14);          // raio dos cantos
+          const pad = Math.round(L * 0.10);         // margem em volta da foto
+          const area = L - pad * 2;
+          const esc = Math.min(area / img.width, area / img.height); // contain: foto inteira
+          const w = img.width * esc, h = img.height * esc;
+          const x = (L - w) / 2, y = (L - h) / 2;
+          g.clearRect(0, 0, L, L);
+          caminhoArredondado(g, 0, 0, L, L, r);
+          g.fillStyle = '#ffffff'; g.fill();        // fundo branco arredondado
+          g.save(); caminhoArredondado(g, 0, 0, L, L, r); g.clip();
+          g.drawImage(img, x, y, w, h);             // foto inteira centralizada
+          g.restore();
+          try { ok(c.toDataURL('image/png')); } catch (e) { falha(e); }
+        } else {
+          g.fillStyle = '#ffffff'; g.fillRect(0, 0, L, L);
+          const m = Math.min(img.width, img.height);
+          const sx = (img.width - m) / 2, sy = (img.height - m) / 2;
+          g.drawImage(img, sx, sy, m, m, 0, 0, L, L); // preenche tudo
+          try { ok(c.toDataURL('image/jpeg', 0.85)); } catch (e) { falha(e); }
         }
-        try { ok(c.toDataURL('image/jpeg', 0.85)); } catch (e) { falha(e); }
       };
       img.src = fr.result;
     };
@@ -1609,8 +1628,9 @@ async function reprocessarFoto(){
   if (!pubFotoFile) return;
   $('#pubFotoStatus').style.color = '#6b7280'; $('#pubFotoStatus').textContent = 'Processando foto...';
   try {
-    let data = await recortarQuadrado(pubFotoFile, 600, pubFotoMoldura);
-    if (data.length > 1400000) data = await recortarQuadrado(pubFotoFile, 460, pubFotoMoldura);
+    const lado = pubFotoMoldura ? 500 : 600;
+    let data = await recortarQuadrado(pubFotoFile, lado, pubFotoMoldura);
+    if (data.length > 1300000) data = await recortarQuadrado(pubFotoFile, Math.round(lado * 0.8), pubFotoMoldura);
     pubFotoData = data; pubFotoManter = false; pubFotoPreviewUrl = '';
     $('#pubImagem').value = '';
     $('#pubFotoStatus').style.color = '#16a34a';
