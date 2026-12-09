@@ -1460,17 +1460,33 @@ const rpc = async (fn, corpo) => {
 
 $('#pubHost').textContent = ZEK_SITES.replace(/^https?:\/\//, '') + '/';
 
-function metaDescDoDoc(){
-  try { const m = S.doc.querySelector('meta[name="description"]'); return (m && m.getAttribute('content')) || ''; } catch { return ''; }
+// Lê título/descrição/imagem já embutidos no HTML (og:, twitter: ou name="description").
+function lerMetaDoc(){
+  const r = { titulo: '', descricao: '', imagem: '' };
+  try {
+    const metas = [...S.doc.querySelectorAll('meta')];
+    const pega = keys => {
+      for (const m of metas) {
+        const k = (m.getAttribute('property') || m.getAttribute('name') || '').toLowerCase();
+        if (keys.indexOf(k) >= 0) { const c = (m.getAttribute('content') || '').trim(); if (c) return c; }
+      }
+      return '';
+    };
+    r.titulo = pega(['og:title', 'twitter:title']);
+    r.descricao = pega(['og:description', 'twitter:description', 'description']);
+    r.imagem = pega(['og:image', 'twitter:image']);
+  } catch {}
+  return r;
 }
 function abrirPublicar(){
   if (!S.doc) { toast('Importe um HTML primeiro.'); return; }
   const nome = lerLocal('zek-ultimo-nome') || virarNome(S.doc.title) || 'meu-site';
   $('#pubNome').value = nome;
   $('#pubChave').value = lerLocal('zek-chave');
-  $('#pubTitulo').value = (S.doc.title || '').trim();
-  $('#pubDescricao').value = metaDescDoDoc();
-  $('#pubImagem').value = '';
+  const meta = lerMetaDoc();
+  $('#pubTitulo').value = meta.titulo || (S.doc.title || '').trim();
+  $('#pubDescricao').value = meta.descricao;
+  $('#pubImagem').value = /^https?:\/\//i.test(meta.imagem) ? meta.imagem : '';
   $('#pubForm').hidden = false; $('#pubOk').hidden = true; $('#pubEnviar').hidden = false;
   $('#modalPublicar').hidden = false;
   atualizarPrevia();
